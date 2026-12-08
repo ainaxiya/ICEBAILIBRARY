@@ -213,7 +213,10 @@ export default function ProfileSettings() {
 
   return (
     <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5">
-      <h2 className="mb-4 text-base font-semibold text-zinc-100">资料修改</h2>
+      {/* 会员账号：纯文字展示，不可修改 */}
+      <h2 className="mb-4 text-base font-semibold text-zinc-100">
+        会员账号：<span className="font-normal text-zinc-300">{profile?.username}</span>
+      </h2>
 
       {/* 头像：点击即可更换 */}
       <div className="mb-5 flex flex-wrap items-center gap-4">
@@ -229,7 +232,14 @@ export default function ProfileSettings() {
           </span>
         </button>
         <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={onPickFile} />
-        <p className="text-xs text-zinc-500">点击头像更换就可以了</p>
+        {/* 「修改头像」与点头像功能一致：直接打开选图 */}
+        <button
+          type="button"
+          onClick={() => fileRef.current?.click()}
+          className="rounded-lg border border-zinc-700 px-3 py-1.5 text-xs text-zinc-300 transition hover:border-emerald-500/70 hover:text-emerald-300"
+        >
+          修改头像
+        </button>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">

@@ -1,4 +1,3 @@
-import Link from "next/link";
 import PlaygroundChat, {
   type PlaygroundInitialUse,
   type PlaygroundModel,
@@ -6,23 +5,24 @@ import PlaygroundChat, {
 import RecommendedCards from "@/components/playground/RecommendedCards";
 import PromptCard from "@/components/PromptCard";
 import SkillCard from "@/components/SkillCard";
-import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
-import { imageSpecFor } from "@/lib/playground/media-spec";
-import { videoCapabilityFor } from "@/lib/playground/video-capability";
-import { getServerLocale } from "@/lib/i18n";
+import { getBalance } from "@/lib/credits";
+import { db } from "@/lib/db";
 import { minBalanceCreditsFor } from "@/lib/gateway/credits-gate";
 import { videoDisplayPricing, videoPerSecondMemberCredits } from "@/lib/gateway/pricing";
-import { getBalance } from "@/lib/credits";
-import { siteUrl } from "@/lib/seo";
+import { getServerLocale } from "@/lib/i18n";
 import { getPlaygroundMaintenance } from "@/lib/ops/maintenance";
 import { getPlaygroundAvatar } from "@/lib/playground/avatar";
+import { imageSpecFor } from "@/lib/playground/media-spec";
 import { getPlaygroundSettings } from "@/lib/playground/settings";
+import { videoCapabilityFor } from "@/lib/playground/video-capability";
+import { siteUrl } from "@/lib/seo";
+import Link from "next/link";
 
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "冰山实验场 Iceberg Playground",
+  title: "冰山实验场 聚合AI实验场",
   description:
     "冰山AI资料库的实验场：直接试用精选提示词与技能，自由切换模型、调整参数并连续对话。",
   alternates: { canonical: siteUrl("/playground") },
@@ -274,8 +274,8 @@ export default async function PlaygroundPage({
         select: { id: true, title: true, content: true, type: true },
       });
       if (p) {
-        // 多段提示词要按 [1] [2] … 拆段带入，截断过短会把后面的段切掉，
-        // 这里放宽到 20000 字（单次带入，不影响列表接口体积）。
+        // 多段提示词按 [1] [2] … 拆段带入，超长提示词由用户分段执行；
+        // 单次带入上限与输入框 maxLength / 提交校验保持一致（20000 字）。
         initialUse = {
           kind: "prompt",
           id: p.id,
@@ -319,6 +319,7 @@ export default async function PlaygroundPage({
         referenceLimits={pgSettings.limits}
         uploadLimits={pgSettings.upload}
         taskCopy={pgSettings.copy}
+        character={pgSettings.character}
       />
 
       {/* 推荐试一试：随机 6 条提示词 + 6 个技能，复用首页卡片模板 */}

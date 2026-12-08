@@ -75,7 +75,7 @@ CompletePrompt/
 │  ├─ app/
 │  │  ├─ (site)/            public pages: home, prompts, skills, software,
 │  │  │                     categories, search, playground, member, publish…
-│  │  ├─ (admin)/guanli-7k2m9x/  admin console pages
+│  │  ├─ (admin)/admin-core/  admin console pages (public URL from src/lib/admin-path.ts)
 │  │  ├─ (admin-auth)/      admin login / password reset
 │  │  ├─ api/               internal JSON APIs (auth, comments, credits,
 │  │  │                     collect, playground, cron, upload, settings…)
@@ -121,7 +121,7 @@ node scripts/create-admin.mjs <username> <password>
 npm run dev                                   # http://localhost:3000
 ```
 
-- Admin console: `http://localhost:3000/guanli-7k2m9x`
+- Admin console: `http://localhost:3000/guanli-qiukuzi`
 - The example `.env` points at a Windows PostgreSQL service on `localhost:5433`, database `icebaidata`.
 - Meilisearch must be running and match `MEILI_HOST`, e.g.:
 
@@ -165,7 +165,7 @@ All runtime configuration lives in `.env` at the repo root (template: `.env.exam
 | `PLAYGROUND_MEDIA_STORAGE` | `local` (default, `public/uploads`) or `s3`. |
 | `PLAYGROUND_SESSION_RETENTION_DAYS` / `PLAYGROUND_SKILL_WHITELIST` | Session retention (0 = keep) and skill allowlist (empty = all). |
 | `VIDEO_TASK_POLL_MS` / `VIDEO_WORKER_CONCURRENCY` | Video task polling (3000 ms) and worker concurrency. |
-| `CRAWL_VIDEO_MAX_MB` / `CRAWL_VIDEO_MAX_SECONDS` / `CRAWL_VIDEO_TIMEOUT_MS` | Collection video limits: oversize/overlong media degrades to a still frame. |
+| `CRAWL_VIDEO_MAX_MB` / `CRAWL_VIDEO_TIMEOUT_MS` | Collection video size cap (800MB default, no duration cap) and download timeout (30 min default); oversize media degrades to a still frame. |
 | `BYTEDANCE_TTS_*` | Timeouts and polling intervals for the ByteDance TTS adapter. |
 | `DEEPSEEK_API_KEY` | Fallback key for the prompt optimizer; the value in site settings wins. |
 | `K6_*` | Local load-test fixtures only. |

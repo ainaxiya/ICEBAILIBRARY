@@ -80,7 +80,7 @@
 | 改了代码页面没变 | force-dynamic 缺失被静态化 / 设置 30s 缓存没走 saveSetting / 浏览器缓存（加 ?v=）/ 没 rebuild |
 | TS 报新字段不存在 | 没跑 prisma generate（db push 会自动跑；手动 `npx prisma generate`） |
 | 本地连不上库 | Windows PG 服务未启动；DATABASE_URL 指向错误（本地 5433/icebaidata vs 服务器 35432/prompthub） |
-| 后台 403 | 未登录或 admin_token 无效 / AdminAccount status 非 active / 角色权限缺该点 |
+| 后台 403 | 未登录或 crazy_token 无效 / AdminAccount status 非 active / 角色权限缺该点 |
 | 前台列表少数据 | status≠published；publishedAt 为空（老数据回填）；分类 slug 不匹配 |
 | 搜索搜不到/筛选失效 | Meili 未同步（写入时 try/catch 吞了 warn）；字段没进 syncPromptToMeili；跑 reindex-meili.mjs |
 | Hydration 报错 | 服务端/客户端首屏文本不一致；客户端语言初始必须 zh（useLocale 已处理，别直接读 cookie 渲染） |

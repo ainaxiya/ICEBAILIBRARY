@@ -10,7 +10,7 @@
 
 - 登录成功写 httpOnly cookie，名 `token`，JWT(HS256) payload 仅 `{ uid }`，30 天有效
 - `getCurrentUser()` 返回的用户字段是**白名单 select**（id/username/bio/nickname/membershipLevel/membershipUntil/status/createdAt）——要新字段必须改 auth.ts
-- `requireAdmin()`：从 `admin_token` 解析 `AdminAccount` 且 status==="active"，否则 null（与会员 User 无关）
+- `requireAdmin()`：从 `crazy_token`（曾用名 admin_token）解析 `AdminAccount` 且 status==="active"，否则 null（与会员 User 无关）
 - `requirePerm(点)` 返回 `{ user, ok }`；adminRoleId 为空 = 超管全通过
 - 限流：`rateLimit(key, hit, windowMs)`，内存滑窗，key 习惯 `"业务:IP"`
 

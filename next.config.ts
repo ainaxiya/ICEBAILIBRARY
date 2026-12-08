@@ -10,7 +10,9 @@ const nextConfig: NextConfig = {
   // 避免 dev 产物污染待发版的 .next；未设置时保持默认 .next，线上行为不变。
   distDir: process.env.NEXT_DIST_DIR || ".next",
   // BullMQ/ioredis 保持外部化（运行时直连 node_modules，避免打包破坏连接池/内部 require）
-  serverExternalPackages: ["bullmq", "ioredis"],
+  // next-captcha 及其原生 canvas 也必须外部化：原生 .node 无法打进 webpack bundle，
+  // 运行期从 node_modules 解析（发版包会一并下发这两个目录）。
+  serverExternalPackages: ["bullmq", "ioredis", "next-captcha", "@napi-rs/canvas"],
   experimental: {
     serverActions: { bodySizeLimit: "4mb" },
     // 中间件会缓冲请求体，默认 10MB 截断大文件上传（技能整包 zip / 软件包），放开到 250MB

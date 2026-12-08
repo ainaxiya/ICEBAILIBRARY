@@ -40,7 +40,6 @@ import { tmpPath } from "./tmp-dir.server";
 const execFileP = promisify(execFile);
 // 生产机 apt 安装在 /usr/bin/ffmpeg；可用环境变量覆盖
 const FFMPEG_BIN = process.env.FFMPEG_PATH || "ffmpeg";
-const FFPROBE_BIN = process.env.FFPROBE_PATH || "ffprobe";
 
 // 采集去重清单：源地址 → 已落盘文件。落盘改为随机名后，靠清单复用同一份文件，
 // 同一作品重复采集不会再产生重复视频/图片。清单按作品（source + remoteId）分文件，
@@ -84,15 +83,14 @@ function reuseUpload(manifest: Manifest, key: string, type: "image" | "video"): 
 }
 
 // ─── 视频本地化限额（可用环境变量调整） ───
-// 大小上限：单条视频超过则退化为「仅保留截帧」，并在前台标注原因
-const VIDEO_MAX_MB = Math.max(1, Number(process.env.CRAWL_VIDEO_MAX_MB) || 60);
+// 大小上限：用户口径为原视频最大 800MB，仅超限才退化为「仅保留截帧」并标注原因
+const VIDEO_MAX_MB = Math.max(1, Number(process.env.CRAWL_VIDEO_MAX_MB) || 800);
 const VIDEO_MAX_BYTES = VIDEO_MAX_MB * 1024 * 1024;
-// 时长上限（秒）：超过同样只留截帧；ffprobe 不可用时跳过时长校验
-const VIDEO_MAX_SECONDS = Math.max(1, Number(process.env.CRAWL_VIDEO_MAX_SECONDS) || 60);
-// 视频体积大，单次请求超时较图片放宽；重试次数沿用 fetchRemoteBuf 的 3 次
-const VIDEO_TIMEOUT_MS = Math.max(10_000, Number(process.env.CRAWL_VIDEO_TIMEOUT_MS) || 120_000);
+// 不限制原视频时长（用户口径），只看体积；ffprobe 仅用于编码探测
+// 视频体积大，单次请求超时较图片放宽（默认 30 分钟）；重试次数沿用 fetchRemoteBuf 的 3 次
+const VIDEO_TIMEOUT_MS = Math.max(10_000, Number(process.env.CRAWL_VIDEO_TIMEOUT_MS) || 30 * 60 * 1000);
 
-// 体积/时长超限：不重试，按降级处理
+// 体积超限：不重试，按降级处理
 class VideoDegradeError extends Error {}
 
 // 环境类错误（临时目录不可写/磁盘满/只读）与上游失败区分开：
@@ -279,20 +277,6 @@ function extFromContentType(ct: string | null): string | null {
   return null;
 }
 
-async function probeDurationSec(file: string): Promise<number | null> {
-  try {
-    const { stdout } = await execFileP(
-      FFPROBE_BIN,
-      ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", file],
-      { timeout: 30_000, maxBuffer: 1024 * 1024, windowsHide: true }
-    );
-    const d = parseFloat(String(stdout).trim());
-    return Number.isFinite(d) && d > 0 ? d : null;
-  } catch {
-    return null; // ffprobe 缺失/文件异常：跳过时长校验，不阻断入库
-  }
-}
-
 // 下载一次到 tmp（流式，超限立即中断），返回 content-type
 async function downloadOnce(url: string, tmp: string, source: string): Promise<string | null> {
   const h = headersFor(source);
@@ -352,11 +336,7 @@ async function downloadVideo(url: string, source = "libtv"): Promise<VideoDownlo
       }
     }
 
-    const dur = await probeDurationSec(tmp);
-    if (dur != null && dur > VIDEO_MAX_SECONDS) {
-      safeRm(tmp);
-      return { ok: false, reason: `原视频时长 ${Math.round(dur)}s 超过 ${VIDEO_MAX_SECONDS}s 上限，仅展示截图` };
-    }
+    // 不限制原视频时长：体积已在上方流式校验，时长交给转码按需处理
 
     // vp1：按内容判定处置动作，不按扩展名一刀切。
     // 本来就是 H.264 8-bit + faststart / WebM → 原样落盘；缺 faststart 只 remux；

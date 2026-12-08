@@ -5,7 +5,7 @@ import type { VideoAction } from "./video-codec";
 
 // 资源与画质上限（用户确认口径）：
 // - crf 21，1080p 上限不放大，AAC 128k
-// - 4 核 / 4G 内存、nice 19 + ionice idle、并发 1–2、超时 10 分钟
+// - 4 核 / 4G 内存、nice 19 + ionice idle、并发 1–2、超时 60 分钟（支持 800MB 大文件/长视频）
 export const VIDEO_TRANSCODE_LIMITS = {
   crf: 21,
   preset: "veryfast",
@@ -16,7 +16,7 @@ export const VIDEO_TRANSCODE_LIMITS = {
   threads: 4,
   /** prlimit --as：4G */
   memoryBytes: 4 * 1024 * 1024 * 1024,
-  timeoutMs: 10 * 60 * 1000,
+  timeoutMs: 60 * 60 * 1000,
   concurrencyDefault: 1,
   concurrencyMax: 2,
 } as const;

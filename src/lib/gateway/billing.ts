@@ -1,7 +1,8 @@
 // ─── P2 会员积分闭环：真实计费接入（替换 P1 占位） ───
 //
 // 计费语义（方案 6.1）：
-//   preCheck   —— 余额门槛（<200 分禁生图/生视频）+ 余额 ≥ 预估积分
+//   preCheck   —— 余额门槛（视频最低余额 + 模型系列准入，取较大值；图片不受门槛限制）
+//                 + 余额 ≥ 预估积分
 //   preDeduct  —— consume(est) 预扣，requestId 幂等
 //   settle     —— 实际 ≤ 预估退差额；实际 > 预估补扣，总扣分封顶 est×3
 //   refund     —— 上游最终失败全额整数退回
@@ -11,6 +12,7 @@
 import { db } from "@/lib/db";
 import { consume, refund as creditRefund, getBalance } from "@/lib/credits";
 import { checkApiKeyQuota, releaseApiKeyQuota, reserveApiKeyQuota } from "@/lib/apikey-quota";
+import { getMinVideoBalanceCredits } from "@/lib/playground/settings";
 import { recordBillingFailure } from "./billing-reconcile";
 
 export type EndpointType = "chat" | "embedding" | "audio" | "image" | "video";
@@ -72,8 +74,8 @@ export const placeholderBilling: BillingHooks = {
   },
 };
 
-// 生图/生视频最低余额门槛（积分）
-const MEDIA_MIN_BALANCE = 200n;
+// 视频最低余额门槛改为后台可配（SiteSetting playground_min_video_balance，默认 200）；
+// 图片不再有固定门槛，只校验余额 ≥ 预估积分。
 // 补扣封顶：总扣分 ≤ est×3（防估算偏差跑飞）
 const SETTLE_CAP_MULT = 3n;
 
@@ -127,22 +129,19 @@ async function claimBillingDecision(
 export const creditBilling: BillingHooks = {
   async preCheck(userId, estCredits, endpointType, minBalanceCredits = 0, apiKeyId = null) {
     const balance = await getBalance(userId);
-    // 系列准入门槛优先判定：余额 1500、预估 100 的用户应拿到「门槛不足」而不是「积分不足」
-    if (minBalanceCredits > 0 && balance < BigInt(minBalanceCredits)) {
+    const seriesMin = Math.max(0, Math.trunc(minBalanceCredits || 0));
+    // 全局视频最低余额：只对 video 生效；与模型系列门槛取较大值。
+    const videoMin = endpointType === "video" ? await getMinVideoBalanceCredits() : 0;
+    const required = Math.max(seriesMin, videoMin);
+    // 门槛优先判定：余额 1500、预估 100 的用户应拿到「门槛不足」而不是「积分不足」
+    if (required > 0 && balance < BigInt(required)) {
       const bal = Number(balance);
       return {
         ok: false,
         code: "min_balance_required",
-        required: minBalanceCredits,
+        required,
         balance: bal,
-        error: `This model series requires an account balance of at least ${minBalanceCredits} credits (current ${bal})`,
-      };
-    }
-    if ((endpointType === "image" || endpointType === "video") && balance < MEDIA_MIN_BALANCE) {
-      return {
-        ok: false,
-        code: "insufficient_credits",
-        error: "Insufficient credits: image/video generation requires at least 200 credits",
+        error: `This ${endpointType === "video" ? "video model" : "model"} requires an account balance of at least ${required} credits (current ${bal})`,
       };
     }
     if (balance < BigInt(Math.max(0, Math.ceil(estCredits)))) {

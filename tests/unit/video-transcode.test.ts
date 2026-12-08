@@ -96,11 +96,11 @@ describe("resolveTranscodeConcurrency", () => {
     expect(resolveTranscodeConcurrency("abc")).toBe(1);
   });
 
-  it("常量口径固定：crf 21 / 1080p / 4G / 10 分钟 / 并发上限 2", () => {
+  it("常量口径固定：crf 21 / 1080p / 4G / 60 分钟 / 并发上限 2", () => {
     expect(VIDEO_TRANSCODE_LIMITS.crf).toBe(21);
     expect(VIDEO_TRANSCODE_LIMITS.maxLongEdge).toBe(1920);
     expect(VIDEO_TRANSCODE_LIMITS.memoryBytes).toBe(4294967296);
-    expect(VIDEO_TRANSCODE_LIMITS.timeoutMs).toBe(600000);
+    expect(VIDEO_TRANSCODE_LIMITS.timeoutMs).toBe(3600000);
     expect(VIDEO_TRANSCODE_LIMITS.concurrencyMax).toBe(2);
   });
 });

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentAdmin, getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { extractTags, makeExcerpt, stripHtml } from "@/lib/rich";
 import { getTagVocab } from "@/lib/tag-vocab.server";
@@ -49,8 +49,11 @@ function selectTags(text: string, vocab: string[], fallback: string[], limit: nu
 
 // POST /api/extract-meta { content, title? } → { tags, description }
 export async function POST(req: NextRequest) {
+  // 会员前台投稿与后台提示词编辑页共用此接口：两套 Cookie 独立，任一登录态即可
   const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "请先登录" }, { status: 401 });
+  if (!user && !(await getCurrentAdmin())) {
+    return NextResponse.json({ error: "请先登录" }, { status: 401 });
+  }
 
   const body = await req.json().catch(() => null);
 

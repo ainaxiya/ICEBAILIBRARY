@@ -3,7 +3,12 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ADMIN_BASE } from "@/lib/admin-path";
-import RichEditor from "@/components/RichEditor";
+import dynamic from "next/dynamic";
+// 富文本编辑器按需加载：tiptap 全家桶很重，避免打进后台首屏包
+const RichEditor = dynamic(() => import("@/components/RichEditor"), {
+  ssr: false,
+  loading: () => <div className="min-h-[200px] rounded-lg border border-zinc-700 bg-zinc-900/60" />,
+});
 
 type Cat = { id: number; name: string };
 type Bucket = { id: number; name: string; isDefault: boolean };

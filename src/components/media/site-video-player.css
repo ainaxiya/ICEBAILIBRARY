@@ -42,6 +42,8 @@
   overflow: hidden;
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
   border: 1px solid rgba(255, 255, 255, 0.12);
+  /* 小窗可拖动：触摸手势交给指针拖拽（vidstack 控件内部的点按/滑条不受影响） */
+  touch-action: none;
 }
 
 .svp-toggle {
@@ -61,7 +63,18 @@
   line-height: 1.5;
   cursor: pointer;
   backdrop-filter: blur(4px);
-  transition: background 0.15s ease, color 0.15s ease;
+  opacity: 1;
+  transition: opacity 0.2s ease, background 0.15s ease, color 0.15s ease;
+}
+
+/* 小窗按钮与进度条（vidstack 控件条 .vds-controls）同生共死。
+   vidstack 的 setAttribute 语义：显示时 data-visible=""，隐藏时属性被移除（永不会是 "false"），
+   主题样式正是按属性存在性 [data-visible] 显示 —— 这里必须用 :not([data-visible]) 跟随；
+   JS 侧另有 onControlsChange 同步 .svp-toggle-hidden，双保险。 */
+.svp-holder:has(.vds-controls:not([data-visible])) .svp-toggle,
+.svp-toggle-hidden {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .svp-toggle:hover {
@@ -108,7 +121,8 @@
 @media (max-width: 640px) {
   .svp-float {
     right: 10px;
-    bottom: 10px;
+    /* 初始位避开底部导航条（MobileTabBar 高约56px + 安全区），不挡导航按钮 */
+    bottom: calc(72px + env(safe-area-inset-bottom));
     width: min(94vw, 340px);
   }
 }

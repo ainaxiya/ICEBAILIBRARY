@@ -8,7 +8,6 @@ import { useEffect, useRef, useState } from "react";
 // 排版：统计条（单行一块）→ 大标题（一行）→ 英文名 → 介绍 → 输入框（按钮内嵌）→ 图标行 → 输出框（SKILL.md 样式，顶栏带复制/下载）
 
 type Props = {
-  siteName: string;
   promptCount: number;
   skillCount: number;
   // 使用记录来源：home=首页神器区 / shenqi=单页工具页（/shenqi）
@@ -51,7 +50,7 @@ function Glyph({ kind, color }: { kind: "spark" | "star" | "wave" | "cube"; colo
   );
 }
 
-export default function PromptOptimizer({ siteName, promptCount, skillCount, source = "home", rotatingLines = [] }: Props) {
+export default function PromptOptimizer({ promptCount, skillCount, source = "home", rotatingLines = [] }: Props) {
   const [input, setInput] = useState("");
   const [output, setOutput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -164,8 +163,6 @@ export default function PromptOptimizer({ siteName, promptCount, skillCount, sou
         {/* 第一行：统计条（单块单行，手机端不换行） */}
         <div className="flex justify-center">
           <span className="inline-flex max-w-full items-center gap-1 whitespace-nowrap rounded-full border border-cyan-400/30 bg-cyan-400/10 px-2.5 py-1.5 text-xs font-medium text-cyan-100 backdrop-blur sm:gap-1.5 sm:px-4 sm:text-sm">
-            <b className="font-bold text-white">{siteName}</b>
-            <span className="text-cyan-300/50">·</span>
             <svg viewBox="0 0 24 24" className="h-3 w-3 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
               <path d="M4 5a2 2 0 012-2h9l5 5v11a2 2 0 01-2 2H6a2 2 0 01-2-2z" />
               <path d="M14 3v5h5" />
@@ -219,7 +216,7 @@ export default function PromptOptimizer({ siteName, promptCount, skillCount, sou
               className="optimizer-button group absolute right-[-5px] top-1/2 z-10 flex h-[92px] w-[142px] items-center justify-center text-white transition duration-150 disabled:cursor-not-allowed sm:right-[-8px] sm:h-[126px] sm:w-[204px]"
             >
               <span aria-hidden="true" className="optimizer-button-skin absolute inset-0" />
-              <span className="relative z-10 flex items-center gap-2 text-base font-bold drop-shadow-[0_1px_4px_rgba(0,20,70,0.9)] transition-colors group-active:text-cyan-100 sm:gap-3 sm:text-2xl">
+              <span className="relative z-10 flex items-center gap-2 whitespace-nowrap text-base font-bold drop-shadow-[0_1px_4px_rgba(0,20,70,0.9)] transition-colors group-active:text-cyan-100 sm:gap-3 sm:text-2xl">
                 {loading ? (
                   <>
                     <svg className="h-5 w-5 animate-spin sm:h-7 sm:w-7" viewBox="0 0 24 24" fill="none">
@@ -230,7 +227,29 @@ export default function PromptOptimizer({ siteName, promptCount, skillCount, sou
                   </>
                 ) : (
                   <>
-                    <span aria-hidden="true" className="metal-gradient metal-icon h-6 w-6 sm:h-8 sm:w-8" />
+                    {/* 内联 SVG：不再依赖外链 PNG + CSS mask，弱网/移动端遮罩失效时也能稳定显示 */}
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 24 24"
+                      className="h-6 w-6 shrink-0 sm:h-8 sm:w-8"
+                      fill="none"
+                      stroke="url(#shenqiIconMetal)"
+                      strokeWidth={2}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <defs>
+                        <linearGradient id="shenqiIconMetal" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#ffffff" />
+                          <stop offset="45%" stopColor="#cbd5e1" />
+                          <stop offset="100%" stopColor="#f8fafc" />
+                        </linearGradient>
+                      </defs>
+                      <path d="M8 7 3 12l5 5" />
+                      <path d="M13.5 6 10.5 18" />
+                      <path d="M15 9l3.5 3-3.5 3" />
+                      <path d="M20 2.4l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z" fill="url(#shenqiIconMetal)" stroke="none" />
+                    </svg>
                     <span className="metal-gradient metal-text">优化</span>
                   </>
                 )}
@@ -282,6 +301,7 @@ export default function PromptOptimizer({ siteName, promptCount, skillCount, sou
                   alt="神器输出"
                   width={418}
                   height={418}
+                  unoptimized
                   className="pointer-events-none absolute left-1/2 top-1/2 z-20 h-[76px] w-[76px] max-w-none -translate-x-1/2 -translate-y-[calc(50%+3px)] select-none sm:h-[82px] sm:w-[82px]"
                 />
               </span>

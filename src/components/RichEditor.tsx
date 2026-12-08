@@ -11,6 +11,8 @@
 // value 为受控 HTML 字符串，onChange(html) 契约与旧版一致，所有使用点零改动。
 
 import { useEffect, useMemo, useRef, useState } from "react";
+// 编辑器基础样式只随编辑器组件加载（原挂在根布局导致全站每页多下载 ~82KB CSS）
+import "reactjs-tiptap-editor/style.css";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import * as RadixTooltip from "@radix-ui/react-tooltip";
 import { Document } from "@tiptap/extension-document";

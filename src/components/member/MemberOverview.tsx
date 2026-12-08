@@ -3,8 +3,6 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { stripHtml } from "@/lib/rich";
-import { assetTypeIcon } from "@/lib/asset-types";
-import LogoutButton from "@/components/LogoutButton";
 
 // ─── v0.95 会员中心概览首页（Hero 含账户信息 / 统计卡 / 网站通知 / 最近资产 / 快捷入口） ───
 // v0.95 变更：UID→账号、免费用户→普通会员、去续费升级按钮、账户信息并入 Hero、
@@ -33,13 +31,6 @@ export type OverviewData = {
 
 // v0.96：目前只有普通会员一种等级，不再区分 Pro/VIP
 
-function fmtSize(bytes: number) {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  if (bytes < 1024 * 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-  return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`;
-}
-
 function fmtDay(d: string) {
   return d.slice(0, 10);
 }
@@ -60,18 +51,6 @@ const GUIDE_STEPS: { title: string; desc: string; action: string; panel?: string
 
 
 
-function StatCard({ num, label, icon }: { num: number | string; label: string; icon: string }) {
-  return (
-    <div className="mc-card mc-card-hover flex items-center gap-3 px-4 py-3.5">
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-500/15 text-lg">{icon}</span>
-      <div className="min-w-0">
-        <div className="mc-stat-num truncate">{num}</div>
-        <div className="mc-stat-label">{label}</div>
-      </div>
-    </div>
-  );
-}
-
 export default function MemberOverview({
   data,
   onOpenPanel,
@@ -79,7 +58,7 @@ export default function MemberOverview({
   data: OverviewData;
   onOpenPanel: (tab: string) => void;
 }) {
-  const { user, balance, wallet, stats, recentAssets, notices } = data;
+  const { user, balance, wallet, notices } = data;
 
   // b10：接入地址按当前站点 origin 推导；首帧为空，挂载后填充，避免水合不一致
   const [origin, setOrigin] = useState("");
@@ -114,7 +93,7 @@ export default function MemberOverview({
     <div className="space-y-5">
       {/* ── Hero 会员信息横幅（含账户信息） ── */}
       <div className="mc-hero relative overflow-hidden p-5 sm:p-7">
-        {/* v0.96：右上角改为「修改资料 + 退出登录」按钮组（手机在流内右对齐一行，避免遮挡；PC 绝对定位右上角） */}
+        {/* v0.96：右上角「修改资料」按钮（退出登录已移到左侧菜单最后一项） */}
         <div className="mb-3 flex items-center justify-end gap-2 sm:absolute sm:right-5 sm:top-4 sm:mb-0 sm:gap-2.5">
           <button
             type="button"
@@ -127,7 +106,6 @@ export default function MemberOverview({
             </svg>
             修改资料
           </button>
-          <LogoutButton className="flex items-center gap-1.5 rounded-full border border-white/25 bg-white/12 px-3.5 py-2 text-xs font-medium text-blue-100 backdrop-blur-sm transition hover:bg-white/22 hover:text-white sm:px-4 sm:py-2 sm:text-sm" />
         </div>
         <div className="flex items-center gap-4 sm:pr-40">
           {user.avatar ? (
@@ -220,99 +198,42 @@ export default function MemberOverview({
         </div>
       </div>
 
-      {/* ── 4 统计卡 ── */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard num={stats.favCount} label="我的收藏" icon="❤️" />
-        <StatCard num={stats.assetCount} label="我的资产（生成）" icon="🗂️" />
-        <StatCard num={stats.postCount} label="我的发布" icon="📝" />
-        <StatCard num={stats.apiCalls} label="API 调用次数" icon="🔗" />
+      {/* ── 网站通知（工单·通知） ── */}
+      <div className="mc-card p-5">
+        <div className="mb-3 flex items-center justify-between">
+          <h3 className="mc-section-title">网站通知</h3>
+          <button onClick={() => onOpenPanel("messages")} className="text-xs text-blue-400 hover:underline">
+            全部通知
+          </button>
+        </div>
+        {notices.length === 0 ? (
+          <p className="py-6 text-center text-xs text-slate-500">暂无通知</p>
+        ) : (
+          <ul className="space-y-3.5">
+            {notices.map((n) => (
+              <li
+                key={n.id}
+                onClick={() => onOpenPanel("messages")}
+                className="flex cursor-pointer items-start gap-2.5 rounded-lg p-1 -m-1 transition hover:bg-white/5"
+              >
+                <span
+                  className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${n.unread ? "bg-emerald-400" : "bg-slate-600"}`}
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="truncate text-xs font-medium text-slate-200">{n.subject || "网站通知"}</span>
+                    <span className="shrink-0 text-xs text-slate-500">{fmtDay(n.createdAt)}</span>
+                  </div>
+                  <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-slate-400">{stripHtml(n.body)}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
-      {/* ── 两栏：网站通知 / 最近资产 ── */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        {/* 网站通知（工单·通知） */}
-        <div className="mc-card p-5">
-          <div className="mb-3 flex items-center justify-between">
-            <h3 className="mc-section-title">网站通知</h3>
-            <button onClick={() => onOpenPanel("messages")} className="text-xs text-blue-400 hover:underline">
-              全部通知
-            </button>
-          </div>
-          {notices.length === 0 ? (
-            <p className="py-6 text-center text-xs text-slate-500">暂无通知</p>
-          ) : (
-            <ul className="space-y-3.5">
-              {notices.map((n) => (
-                <li
-                  key={n.id}
-                  onClick={() => onOpenPanel("messages")}
-                  className="flex cursor-pointer items-start gap-2.5 rounded-lg p-1 -m-1 transition hover:bg-white/5"
-                >
-                  <span
-                    className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${n.unread ? "bg-emerald-400" : "bg-slate-600"}`}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="truncate text-xs font-medium text-slate-200">{n.subject || "网站通知"}</span>
-                      <span className="shrink-0 text-xs text-slate-500">{fmtDay(n.createdAt)}</span>
-                    </div>
-                    <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-slate-400">{stripHtml(n.body)}</p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-
-        {/* 最近资产 */}
-        <div className="mc-card p-5">
-          <div className="mb-3 flex items-center justify-between">
-            <h3 className="mc-section-title">最近资产</h3>
-            <button onClick={() => onOpenPanel("assets")} className="text-xs text-blue-400 hover:underline">
-              查看全部
-            </button>
-          </div>
-          {recentAssets.length === 0 ? (
-            <p className="py-6 text-center text-xs text-slate-500">暂无生成资产，去 API 文档开始创作</p>
-          ) : (
-            <ul className="space-y-2.5">
-              {recentAssets.map((a) => (
-                <li key={a.id} className="flex items-center gap-3">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-500/12 text-base">
-                    {assetTypeIcon(a.assetType)}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-xs font-medium text-slate-200">{a.name}</div>
-                    <div className="text-xs text-slate-500">{fmtDay(a.createdAt)} · {fmtSize(a.sizeBytes)}</div>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </div>
-
-      {/* ── b10 控制台首页四块引导：公告 / 接入信息 / FAQ / 新手引导 ── */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {/* 公告 */}
-        <div className="mc-card p-5">
-          <div className="mb-3 flex items-center justify-between">
-            <h3 className="mc-section-title">公告</h3>
-            <button onClick={() => onOpenPanel("messages")} className="text-xs text-blue-400 hover:underline">
-              全部
-            </button>
-          </div>
-          {notices[0] ? (
-            <>
-              <div className="truncate text-xs font-medium text-slate-200">{notices[0].subject || "网站公告"}</div>
-              <p className="mt-1.5 line-clamp-3 text-xs leading-relaxed text-slate-400">{stripHtml(notices[0].body)}</p>
-              <div className="mt-2 text-xs text-slate-500">{fmtDay(notices[0].createdAt)}</div>
-            </>
-          ) : (
-            <p className="py-4 text-center text-xs text-slate-500">暂无公告</p>
-          )}
-        </div>
-
+      {/* ── b10 控制台首页三块引导：接入信息 / FAQ / 新手引导 ── */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {/* 接入信息 */}
         <div className="mc-card p-5">
           <h3 className="mc-section-title mb-3">接入信息</h3>

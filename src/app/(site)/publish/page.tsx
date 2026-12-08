@@ -1,10 +1,19 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
-import RichEditor from "@/components/RichEditor";
 import CoverUploader from "@/components/CoverUploader";
 import { useLocale, translate as t } from "@/lib/i18n-client";
+
+// 富文本编辑器按需加载：tiptap 全家桶很重，静态导入会把 First Load JS 顶到 560KB+
+// （编辑器 CSS/JS 只在进入本页后才拉取，编辑器随组件代码本地打包，不依赖 CDN）
+const RichEditor = dynamic(() => import("@/components/RichEditor"), {
+  ssr: false,
+  loading: () => (
+    <div className="min-h-[320px] rounded-lg border border-zinc-700 bg-zinc-900/60" />
+  ),
+});
 
 type PubSettings = {
   mode: string;

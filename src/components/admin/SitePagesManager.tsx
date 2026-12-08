@@ -3,7 +3,12 @@
 // 单页内容管理：页内布局（无弹层）——顶部页签选页面，主区直接编辑标题与富文本。
 // RichEditor 以 slug 为 key 强制重挂载，切换页面时编辑器全新初始化，原数据必然回填。
 import { useCallback, useEffect, useState } from "react";
-import RichEditor from "@/components/RichEditor";
+import dynamic from "next/dynamic";
+// 富文本编辑器按需加载：tiptap 全家桶很重，避免打进后台首屏包
+const RichEditor = dynamic(() => import("@/components/RichEditor"), {
+  ssr: false,
+  loading: () => <div className="min-h-[200px] rounded-lg border border-zinc-700 bg-zinc-900/60" />,
+});
 
 type PageRow = {
   slug: string;

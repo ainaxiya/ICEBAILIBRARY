@@ -5,13 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useLocale, translate as t } from "@/lib/i18n-client";
 import { isNavActive } from "@/lib/nav-active";
-import {
-  SEARCH_BAR_BUTTON_CLASS,
-  SEARCH_BAR_BUTTON_ICON_CLASS,
-  SEARCH_BAR_FORM_CLASS,
-  SEARCH_BAR_ICON_CLASS,
-  SEARCH_BAR_INPUT_CLASS,
-} from "@/lib/search-bar-style";
+import SearchGate from "./search/SearchGate";
 import LanguageSwitcher from "./LanguageSwitcher";
 import UserMenu from "./UserMenu";
 
@@ -113,7 +107,6 @@ export default function SiteHeader({
   const pathname = usePathname();
   const router = useRouter();
   const [mobileSearch, setMobileSearch] = useState(false);
-  const [q, setQ] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   // 搜索页 hero 自带大搜索框，header 搜索框在此页隐藏避免重复
   const onSearchPage = pathname.startsWith("/search");
@@ -147,31 +140,18 @@ export default function SiteHeader({
     );
   };
 
-  const submitSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    const kw = q.trim();
-    if (!kw) return;
-    router.push(`/search?q=${encodeURIComponent(kw)}`);
-  };
-
   const searchBox = (big: boolean) => (
-    <form onSubmit={submitSearch} role="search" className={SEARCH_BAR_FORM_CLASS}>
-      <Icon name="search" className={SEARCH_BAR_ICON_CLASS} />
-      <input
-        ref={big ? undefined : inputRef}
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        placeholder={t(locale, "search.placeholder")}
-        aria-label={t(locale, "search.button")}
-        className={SEARCH_BAR_INPUT_CLASS}
-      />
-      <button type="submit" className={SEARCH_BAR_BUTTON_CLASS}>
-        {t(locale, "search.button")}
-        <svg viewBox="0 0 24 24" className={SEARCH_BAR_BUTTON_ICON_CLASS} fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
-          <path d="M5 12h14M13 6l6 6-6 6" />
-        </svg>
-      </button>
-    </form>
+    // 带搜索安全验证的搜索框：额度还在直接跳转；被拦则先在本页弹验证码，通过后再去 /search
+    <SearchGate
+      initialQ=""
+      type=""
+      category=""
+      placeholder={t(locale, "search.placeholder")}
+      buttonLabel={t(locale, "search.button")}
+      locale={locale}
+      inputRef={big ? undefined : inputRef}
+      onPass={(kw) => router.push(`/search?q=${encodeURIComponent(kw)}`)}
+    />
   );
 
   return (

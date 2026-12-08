@@ -43,7 +43,7 @@
 
 1. 权限点：permissions.ts 常量 + PERMISSION_GROUPS（两处）
 2. API：`app/api/admin/<entity>/route.ts`（GET 列表 30/页 + POST 新建）、`[id]/route.ts`（GET/PATCH/DELETE）；批量则加 `/batch`
-3. 页面：`(admin)/guanli-7k2m9x/<entity>/page.tsx`（requireAdmin + 读初值 + redirect 登录）
+3. 页面：`(admin)/admin-core/<entity>/page.tsx`（requireAdmin + 读初值 + redirect 登录；对外地址由 admin-path.ts 的 ADMIN_BASE 经 middleware 映射）
 4. 组件：`components/admin/<Entity>Manager.tsx`（`"use client"`，fetch 容错、router.refresh）
 5. 菜单：admin layout.tsx NAV 加项（基于 ADMIN_BASE）
 6. 写操作全部 logAdminAction；删除优先软删（仿评论 status=deleted），物理删需谨慎外键

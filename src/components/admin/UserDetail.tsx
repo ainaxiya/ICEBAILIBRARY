@@ -2,6 +2,15 @@
 
 // 会员详情独立页：TAB 分区（会员信息 / 积分明细 / 使用记录 / 充值订单 / 产物列表 / 发布记录 / 评论记录）
 // TAB 写入 URL hash，刷新后保持；各列表服务端分页 + 统一时间区间筛选。
+import OptionDropdown from "@/components/OptionDropdown";
+import Pagination from "@/components/Pagination";
+import RegionCascade from "@/components/RegionCascade";
+import UserAvatar from "@/components/UserAvatar";
+import { adminFetch } from "@/lib/admin-fetch";
+import { ADMIN_BASE } from "@/lib/admin-path";
+import { LOCALES, TIMEZONES, type RegionValue } from "@/lib/regions";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   useCallback,
   useEffect,
@@ -12,14 +21,6 @@ import {
   type ReactNode,
   type SetStateAction,
 } from "react";
-import { useRouter } from "next/navigation";
-import Link from "next/link";
-import OptionDropdown from "@/components/OptionDropdown";
-import UserAvatar from "@/components/UserAvatar";
-import RegionCascade from "@/components/RegionCascade";
-import Pagination from "@/components/Pagination";
-import { LOCALES, TIMEZONES, type RegionValue } from "@/lib/regions";
-import { adminFetch } from "@/lib/admin-fetch";
 
 type DetailUser = {
   id: number;
@@ -467,7 +468,7 @@ export default function UserDetail({ userId }: { userId: number }) {
 
   const back = () => {
     if (typeof window !== "undefined" && window.history.length > 1) router.back();
-    else router.push("/guanli-7k2m9x/users");
+    else router.push(`${ADMIN_BASE}/users`);
   };
 
   const loadBalance = useCallback(async () => {
@@ -727,7 +728,7 @@ export default function UserDetail({ userId }: { userId: number }) {
   if (loadErr) {
     return (
       <div className="space-y-4">
-        <button onClick={back} className="text-sm text-zinc-400 hover:text-zinc-200">
+        <button onClick={back} className="text-xm text-sky-300 hover:text-zinc-200">
           返回列表
         </button>
         <div className="rounded-xl border border-rose-800/60 bg-rose-950/20 p-6 text-sm text-rose-300">{loadErr}</div>
@@ -743,18 +744,8 @@ export default function UserDetail({ userId }: { userId: number }) {
     <div className="space-y-5 pb-16">
       {/* 顶部操作条 */}
       <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          onClick={saveInfoTab}
-          disabled={busyKey !== "" || isSystem}
-          title="保存会员信息（账号资料 / 会员等级 / 账号状态与权限）"
-          className={btnPrimary}
-        >
-          {busyKey === "account" ? "保存中…" : "保存"}
-        </button>
-        <button onClick={back} className="text-sm text-zinc-400 hover:text-zinc-200">
-          返回列表
-        </button>
+        
+       
         <h1 className="text-xl font-bold text-zinc-100">会员详情 · {user.username}</h1>
         {isSystem && (
           <span className="rounded bg-amber-950/60 px-2 py-0.5 text-xs text-amber-400">系统等级（只读）</span>
@@ -762,11 +753,14 @@ export default function UserDetail({ userId }: { userId: number }) {
         <span
           className={
             "rounded px-2 py-0.5 text-xs " +
-            (user.status === "active" ? "bg-emerald-950/60 text-emerald-300" : "bg-rose-950/60 text-rose-300")
+            (user.status === "active" ? "bg-emerald-700/60 text-emerald-300" : "bg-rose-950/60 text-rose-300")
           }
         >
           {user.status === "active" ? "有效" : "禁止"}
         </span>
+         <button onClick={back} className="text-sm text-sky-500 hover:text-sky-200  rounded-lg border border-sky-500 px-4 py-2">
+          返回会员列表
+        </button>
         <button
           type="button"
           onClick={del}
@@ -804,16 +798,9 @@ export default function UserDetail({ userId }: { userId: number }) {
       {/* ─── 1. 会员信息 ─── */}
       {tab === "info" && (
         <div className="space-y-5">
-          {tip && (
-            <div className="flex items-center justify-between gap-3 rounded-lg border border-emerald-800/60 bg-emerald-950/30 px-3 py-2 text-xs text-emerald-300">
-              <span>{tip}</span>
-              <button type="button" onClick={() => setTip("")} className="text-emerald-400/80 hover:text-emerald-200">
-                关闭
-              </button>
-            </div>
-          )}
+          
 
-          <div className="rounded-xl border border-zinc-800 bg-zinc-900/50">
+          <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 max-w-[850px]">
             {/* 会员等级 */}
             <section className="p-4">
               <h2 className={cardTitleCls}>会员等级</h2>
@@ -835,7 +822,7 @@ export default function UserDetail({ userId }: { userId: number }) {
                     <option value={f.membershipLevel}>{user.membership?.name || f.membershipLevel}</option>
                   )}
                 </select>
-                <Link href="/guanli-7k2m9x/users?scope=all" className="text-xs text-zinc-400 hover:text-zinc-200">
+                <Link href={`${ADMIN_BASE}/users?scope=all`} className="text-xs text-zinc-400 hover:text-zinc-200">
                   等级管理在列表页
                 </Link>
               </div>
@@ -844,13 +831,11 @@ export default function UserDetail({ userId }: { userId: number }) {
 
           {/* 积分与调整：余额大字橙色 + 只刷余额 */}
           <section className="border-t border-zinc-800 p-4">
-            <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+            <div className="mb-3 flex flex-wrap items-start gap-3">
               <div>
                 <h2 className={cardTitleCls + " mb-0"}>积分与调整</h2>
-                <p className="mt-1 text-xs text-zinc-400">点「确认调整」即时生效，只影响本会员积分与积分明细。</p>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-zinc-400">当前余额</span>
+                <div className="flex items-center gap-2">
+                <span className="text-xs text-zinc-400 mt-2">会员当前积分</span>
                 <span className="text-3xl font-bold leading-none tabular-nums text-orange-400">
                   {balance === null ? "—" : balance}
                 </span>
@@ -865,11 +850,15 @@ export default function UserDetail({ userId }: { userId: number }) {
                   <RefreshIcon className={balanceLoading ? "animate-spin" : undefined} />
                 </button>
               </div>
+                <p className="mt-1 text-l text-zinc-300 mt-4">调整会员积分「增或扣」，必写备注。</p>
+
+              </div>
+
             </div>
             <div className="space-y-2">
               <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start">
                 <div>
-                  <label className={labelCls}>模式</label>
+                  
                   <select
                     className={inputCls + " w-full sm:w-[140px]"}
                     value={adjMode}
@@ -881,7 +870,7 @@ export default function UserDetail({ userId }: { userId: number }) {
                   </select>
                 </div>
                 <div>
-                  <label className={labelCls}>{adjMode === "set" ? "目标余额" : "调整数量"}</label>
+                 
                   <input
                     className={inputCls + " w-full sm:w-[160px]"}
                     type="number"
@@ -894,7 +883,7 @@ export default function UserDetail({ userId }: { userId: number }) {
                 </div>
               </div>
               <div>
-                <label className={labelCls}>备注/原因（必填，≤200 字）</label>
+                <label className={labelCls}>*备注/原因（必填，≤200 字）</label>
                 <input
                   className={inputCls + " w-full sm:w-[360px]"}
                   value={adjNote}
@@ -902,7 +891,7 @@ export default function UserDetail({ userId }: { userId: number }) {
                   placeholder="如：活动赠送 / 违规扣减"
                 />
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex-wrap gap-2">
                 <div className="text-xs">
                   {adjPreview ? (
                     adjPreview.ok ? (
@@ -916,14 +905,18 @@ export default function UserDetail({ userId }: { userId: number }) {
                   ) : (
                     <span className="text-zinc-400">填写数量后显示调整前后预览</span>
                   )}
+                  
+                 
                 </div>
-                <button
+                <div className="items-center gap-2 mt-4">
+                  <button
                   onClick={adjustCredits}
                   disabled={adjBusy || !adjAmount.trim() || !adjNote.trim() || !adjPreview?.ok}
-                  className="shrink-0 rounded-lg border border-indigo-700/60 px-4 py-2 text-sm text-indigo-300 hover:bg-indigo-900/30 disabled:opacity-40"
+                  className="shrink-0 rounded-lg border border-orange-300 px-4 py-2 text-sm text-orange-300 hover:bg-indigo-300/30 disabled:opacity-25"
                 >
                   {adjBusy ? "调整中…" : "确认调整"}
                 </button>
+                </div>
               </div>
             </div>
           </section>
@@ -954,7 +947,7 @@ export default function UserDetail({ userId }: { userId: number }) {
                 />
               </div>
             </div>
-            <div className="mt-3 grid grid-cols-2 gap-y-1.5 rounded-lg border border-zinc-700 bg-zinc-950/40 p-3 text-xs text-zinc-400 min-[560px]:grid-cols-3">
+            <div className="mt-3 grid grid-cols-2 gap-y-1.5 rounded-lg border border-zinc-700 bg-zinc-950/40 p-3 text-xs text-zinc-400 min-[560px]:grid-cols-3 max-w-[850px]">
               <span>注册时间：{fmt(user.createdAt)}</span>
               <span>注册 IP：{user.registerIp || "—"}</span>
               <span>最后登录：{fmt(user.lastLoginAt)}</span>
@@ -1120,7 +1113,23 @@ export default function UserDetail({ userId }: { userId: number }) {
                   <option value="secret">保密</option>
                 </select>
               </div>
+
             </div>
+          <button
+          type="button"
+          onClick={saveInfoTab}
+          disabled={busyKey !== "" || isSystem}
+          title="保存会员信息（账号资料 / 会员等级 / 账号状态与权限）"
+          className={btnPrimary+" mt-4 mb-4"}
+        >
+          {busyKey === "account" ? "保存中…" : "保存修改资料"}
+        </button>
+        {tip && (
+            <div className="flex items-center justify-between gap-3 rounded-lg border border-emerald-800/60 bg-emerald-950/30 px-3 py-2 text-xs text-emerald-300">
+              <span>{tip}</span>
+
+            </div>
+          )}
           </section>
           </div>
         </div>

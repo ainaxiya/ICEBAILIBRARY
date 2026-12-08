@@ -1,10 +1,18 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
-import RichEditor from "@/components/RichEditor";
 import { isHtmlContent, stripHtml } from "@/lib/rich";
 import { TICKET_TYPES } from "@/lib/tickets";
+
+// 富文本编辑器按需加载：消息中心只在部分 TAB/会话渲染，避免把 tiptap 打进用户中心首屏包
+const RichEditor = dynamic(() => import("@/components/RichEditor"), {
+  ssr: false,
+  loading: () => (
+    <div className="min-h-[80px] rounded-lg border border-zinc-700 bg-zinc-900/60" />
+  ),
+});
 
 // ─── v0.92 #4 用户中心：消息·工单（会话列表 + 对话详情 + 富文本回复 + 新建工单） ───
 

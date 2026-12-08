@@ -5,6 +5,7 @@
 // （游客试玩、默认模型、锁定默认参数、参考素材上限）。其余实验场设置项不在此页提供入口。
 import { useEffect, useRef, useState } from "react";
 import QueueSettingsForm from "./QueueSettingsForm";
+import { ADMIN_BASE } from "@/lib/admin-path";
 
 const card = "rounded-xl border border-zinc-700 bg-zinc-900/60 p-5";
 const title = "text-sm font-semibold text-zinc-100";
@@ -78,20 +79,61 @@ interface Rules {
   rateLimitNotice: string;
   // pa8 平台级人设提示词
   persona: string;
+  // pa6/pa7/pa12 虚拟角色：名称 / 开场白 / 能力开关
+  character: {
+    name: string;
+    greeting: string;
+    capabilities: {
+      image: boolean;
+      video: boolean;
+      audio: boolean;
+      firstFrame: boolean;
+      referenceImage: boolean;
+      referenceVideo: boolean;
+    };
+  };
   // pa1 实验场总开关
   enabled: boolean;
+  // g23 视频最低余额门槛（只对视频生效，图片不适用）
+  minVideoBalance: number;
   options?: {
     imageFormats: string[];
     videoFormats: string[];
     hardMaxImageMB: number;
     hardMaxVideoMB: number;
     personaMaxLen?: number;
+    characterNameMaxLen?: number;
+    greetingMaxLen?: number;
+    minVideoBalanceMax?: number;
   };
 }
 
+// 能力开关文案（与前台入口一一对应；不提供没有前台入口的空开关）
+const CAPABILITY_ITEMS: { key: keyof Rules["character"]["capabilities"]; label: string; desc: string }[] = [
+  { key: "image", label: "文生图", desc: "关闭后前台隐藏「图像生成」入口与图片模型" },
+  { key: "video", label: "文生视频", desc: "关闭后前台隐藏「视频生成」入口与视频模型" },
+  { key: "audio", label: "音频合成", desc: "关闭后前台隐藏「音频生成」入口与音频模型" },
+  { key: "firstFrame", label: "图生视频素材（首帧 / 尾帧）", desc: "关闭后视频工具栏不出现首帧图、尾帧图上传" },
+  { key: "referenceImage", label: "参考图", desc: "关闭后视频工具栏不出现参考图上传" },
+  { key: "referenceVideo", label: "参考视频", desc: "关闭后视频工具栏不出现输入视频上传" },
+];
+
+const DEFAULT_CHARACTER: Rules["character"] = {
+  name: "",
+  greeting: "",
+  capabilities: {
+    image: true,
+    video: true,
+    audio: true,
+    firstFrame: true,
+    referenceImage: true,
+    referenceVideo: true,
+  },
+};
+
 const EMPTY_RULES: Rules = {
   guest: { enabled: false, maxTrials: 3 },
-  defaultModels: { image: "gpt-image-2", video: "doubao-seedance-2-5" },
+  defaultModels: { image: "gpt-image-2", video: "doubao-seedance-2-5-260628" },
   lockDefaults: false,
   limits: { maxReferenceImages: null, maxReferenceVideos: null },
   upload: {
@@ -108,7 +150,9 @@ const EMPTY_RULES: Rules = {
   },
   rateLimitNotice: "当前排队人数较多，请稍后再试",
   persona: "",
+  character: DEFAULT_CHARACTER,
   enabled: true,
+  minVideoBalance: 200,
 };
 
 export default function PlaygroundAdminPanel() {
@@ -265,6 +309,19 @@ export default function PlaygroundAdminPanel() {
 
   function savePersona() {
     return saveRulesSubset({ persona: rules.persona }, "人设已保存，前台刷新后生效。");
+  }
+
+  // pa6/pa7/pa12：角色名称、开场白、能力开关单独一栏保存，不影响人设与其它 TAB
+  function saveCharacter() {
+    return saveRulesSubset({ character: rules.character }, "角色名称 / 开场白 / 能力开关已保存，前台刷新后生效。");
+  }
+
+  // g23：视频最低余额门槛单独保存，不与运营规则其它字段混在一起
+  function saveMinVideoBalance() {
+    return saveRulesSubset(
+      { minVideoBalance: rules.minVideoBalance },
+      "视频最低余额门槛已保存，前台刷新后生效。"
+    );
   }
 
   function saveEnabled() {
@@ -525,6 +582,34 @@ export default function PlaygroundAdminPanel() {
           </div>
 
           <div className="rounded-lg border border-zinc-700 bg-zinc-950/50 p-3">
+            <span className="text-xs text-zinc-300">视频最低余额门槛（积分）</span>
+            <div className="mt-2 flex flex-wrap items-end gap-2">
+              <input
+                type="number"
+                min={0}
+                max={rules.options?.minVideoBalanceMax ?? 1000000}
+                value={rules.minVideoBalance}
+                onChange={(e) =>
+                  setRules({ ...rules, minVideoBalance: Number(e.target.value) })
+                }
+                className="w-32 rounded-lg border border-zinc-700 bg-zinc-950 px-2 py-1.5 text-xs text-zinc-200 focus:border-emerald-500 focus:outline-none"
+              />
+              <button
+                type="button"
+                disabled={rulesBusy}
+                onClick={() => void saveMinVideoBalance()}
+                className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-medium text-white transition hover:bg-emerald-500 disabled:opacity-50"
+              >
+                {rulesBusy ? "保存中…" : "保存门槛"}
+              </button>
+            </div>
+            <p className="mt-2 text-xs leading-5 text-zinc-400">
+              只对视频模型生效，默认 200；图片不受此门槛限制。实际门槛与模型系列门槛（如 seedance 2.5 =
+              10000）取较大值，0 表示不设全局视频门槛。本项独立保存，不影响上方运营规则。
+            </p>
+          </div>
+
+          <div className="rounded-lg border border-zinc-700 bg-zinc-950/50 p-3">
             <span className="text-xs text-zinc-300">默认模型</span>
             <label className="mt-2 block text-xs text-zinc-400">
               图片
@@ -544,7 +629,7 @@ export default function PlaygroundAdminPanel() {
                 onChange={(e) =>
                   setRules({ ...rules, defaultModels: { ...rules.defaultModels, video: e.target.value } })
                 }
-                placeholder="doubao-seedance-2-5"
+                placeholder="doubao-seedance-2-5-260628"
                 className="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-2 py-1.5 text-xs text-zinc-200 focus:border-emerald-500 focus:outline-none"
               />
             </label>
@@ -787,6 +872,84 @@ export default function PlaygroundAdminPanel() {
           </div>
         </div>
 
+        {/* pa6/pa7/pa12：角色名称 / 开场白 / 能力开关（独立保存，不随人设与其它 TAB） */}
+        <div className="mt-4 rounded-lg border border-zinc-700 bg-zinc-950/60 p-3">
+          <span className="text-xs font-medium text-zinc-200">角色名称 / 开场白 / 能力开关</span>
+          <label className={fieldLabel}>
+            角色名称（前台横幅与消息署名；留空保持默认「冰山实验场」品牌文案）
+            <input
+              type="text"
+              value={rules.character.name}
+              onChange={(e) =>
+                setRules({ ...rules, character: { ...rules.character, name: e.target.value } })
+              }
+              maxLength={rules.options?.characterNameMaxLen ?? 40}
+              placeholder="例如：冰山助手"
+              className="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs text-zinc-200 focus:border-emerald-500 focus:outline-none"
+            />
+          </label>
+          <label className={fieldLabel}>
+            开场白 / 自我介绍（新会话空状态展示；留空不展示）
+            <textarea
+              value={rules.character.greeting}
+              onChange={(e) =>
+                setRules({ ...rules, character: { ...rules.character, greeting: e.target.value } })
+              }
+              rows={3}
+              maxLength={rules.options?.greetingMaxLen ?? 500}
+              placeholder="例如：你好，我是冰山助手。把提示词粘进来，我帮你跑出结果。"
+              className="mt-1 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs text-zinc-200 focus:border-emerald-500 focus:outline-none"
+            />
+          </label>
+
+          <span className="mt-4 block text-xs font-medium text-zinc-200">能力开关</span>
+          <p className={fieldHint}>
+            关闭后前台对应入口 / 控件立即不可用，服务端也会拒绝该类提交；不改变模型库能力与计费规则。
+          </p>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            {CAPABILITY_ITEMS.map((item) => (
+              <label
+                key={item.key}
+                className="flex items-start gap-2 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs text-zinc-300"
+              >
+                <input
+                  type="checkbox"
+                  className="mt-0.5"
+                  checked={rules.character.capabilities[item.key]}
+                  onChange={(e) =>
+                    setRules({
+                      ...rules,
+                      character: {
+                        ...rules.character,
+                        capabilities: {
+                          ...rules.character.capabilities,
+                          [item.key]: e.target.checked,
+                        },
+                      },
+                    })
+                  }
+                />
+                <span className="min-w-0">
+                  <span className="block font-medium text-zinc-200">{item.label}</span>
+                  <span className="mt-0.5 block text-xs leading-5 text-zinc-500">{item.desc}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              disabled={rulesBusy}
+              onClick={() => void saveCharacter()}
+              className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-medium text-white transition hover:bg-emerald-500 disabled:opacity-50"
+            >
+              {rulesBusy ? "保存中…" : "保存角色设置"}
+            </button>
+            {rulesTip && <span className="text-xs text-emerald-300">{rulesTip}</span>}
+            {rulesErr && <span className="text-xs text-red-300">{rulesErr}</span>}
+          </div>
+        </div>
+
         <h3 className={title + " mt-6"}>虚拟角色头像</h3>
         <p className={hint}>
           前台实验场把这张图作为角色形象（替代原来的实验图标）；未设置时使用默认占位图。
@@ -881,7 +1044,7 @@ export default function PlaygroundAdminPanel() {
         </div>
         <div className="mt-4 border-t border-zinc-700 pt-4">
           <a
-            href="/guanli-7k2m9x/settings/queue"
+            href={`${ADMIN_BASE}/settings/queue`}
             className="inline-flex items-center gap-1 text-xs text-sky-300 hover:text-sky-200 hover:underline"
           >
             查看消费线状态

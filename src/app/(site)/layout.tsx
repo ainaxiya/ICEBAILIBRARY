@@ -108,6 +108,11 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
                     </Link>
                   </li>
                   <li>
+                    <Link href="/credit-rules" className="text-zinc-400 transition hover:text-emerald-300">
+                      {t(locale, "page.credit-rules.title")}
+                    </Link>
+                  </li>
+                  <li>
                     <Link href="/help" className="text-zinc-400 transition hover:text-emerald-300">
                       {t(locale, "page.help.title")}
                     </Link>

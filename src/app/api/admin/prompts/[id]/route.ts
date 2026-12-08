@@ -86,7 +86,9 @@ const patchSchema = z.object({
       }, "Invalid url"),
       poster: z.string().max(1000).optional(),
     }))
-    .max(12)
+    // 上限必须覆盖存量数据：库里有 3654 条采集提示词 media 达 13~19 条，
+    // 原 .max(12) 会导致这些行在后台一保存就报 "Array must contain at most 12 element(s)"
+    .max(50)
     .optional(),
 });
 

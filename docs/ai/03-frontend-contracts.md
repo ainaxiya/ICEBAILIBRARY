@@ -125,5 +125,5 @@ description?:string|null; content?:string|null; excerpt?:string|null
 1. 纯展示区块 → 在对应 Server Component 里加查询 + 直接写 JSX；中英文案加 dict
 2. 需要一个按钮/表单 → 新建 `"use client"` 组件，props 接收 server 数据；fetch 用 02 册第四节的容错写法；成功后 `router.refresh()`
 3. 需要新页面 → 在 `(site)/` 下建目录；要登录：页面顶部 redirect；要在导航出现：改 SiteHeader（导航是组件内文案数组，配合 dict key）
-4. 需要后台页 → `(admin)/guanli-7k2m9x/xxx/page.tsx`（requireAdmin + 读初值）+ components/admin 组件 + layout.tsx NAV（href 用 ADMIN_BASE 拼）
+4. 需要后台页 → `(admin)/admin-core/xxx/page.tsx`（requireAdmin + 读初值）+ components/admin 组件 + layout.tsx NAV（href 一律用 ADMIN_BASE 拼；路由目录名固定 admin-core，换后台地址只改 admin-path.ts 的 ADMIN_BASE，由 middleware 双向映射）
 5. 需要弹窗提示：项目现状用 alert/内联 msg（两种都有，跟随所在文件既有模式，不引入弹窗库）

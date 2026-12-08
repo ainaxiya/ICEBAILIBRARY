@@ -9,11 +9,16 @@ import {
   HARD_MAX_VIDEO_MB,
   IMAGE_FORMAT_OPTIONS,
   MAX_GUEST_TRIALS,
+  CHARACTER_GREETING_MAX_LEN,
+  CHARACTER_NAME_MAX_LEN,
+  MIN_VIDEO_BALANCE_MAX,
   PERSONA_MAX_LEN,
   VIDEO_FORMAT_OPTIONS,
   getPlaygroundSettings,
+  setCharacter,
   setDefaultModels,
   setGuestTrialConfig,
+  setMinVideoBalance,
   setParamPolicy,
   setPersona,
   setPlaygroundEnabled,
@@ -40,6 +45,8 @@ export async function GET() {
     rateLimitNotice: s.rateLimitNotice,
     persona: s.persona,
     enabled: s.enabled,
+    character: s.character,
+    minVideoBalance: s.minVideoBalance,
     // 表单可选项与硬上限，避免前后端各写一套
     options: {
       imageFormats: IMAGE_FORMAT_OPTIONS,
@@ -47,6 +54,9 @@ export async function GET() {
       hardMaxImageMB: HARD_MAX_IMAGE_MB,
       hardMaxVideoMB: HARD_MAX_VIDEO_MB,
       personaMaxLen: PERSONA_MAX_LEN,
+      characterNameMaxLen: CHARACTER_NAME_MAX_LEN,
+      greetingMaxLen: CHARACTER_GREETING_MAX_LEN,
+      minVideoBalanceMax: MIN_VIDEO_BALANCE_MAX,
     },
   });
 }
@@ -83,6 +93,21 @@ const bodySchema = z.object({
   persona: z.string().max(PERSONA_MAX_LEN),
   // pa1 实验场总开关
   enabled: z.boolean(),
+  // g23 视频最低余额门槛（只对视频生效；图片不适用）
+  minVideoBalance: z.number().int().min(0).max(MIN_VIDEO_BALANCE_MAX),
+  // pa6/pa7/pa12 虚拟角色：名称、开场白、能力开关
+  character: z.object({
+    name: z.string().max(CHARACTER_NAME_MAX_LEN),
+    greeting: z.string().max(CHARACTER_GREETING_MAX_LEN),
+    capabilities: z.object({
+      image: z.boolean(),
+      video: z.boolean(),
+      audio: z.boolean(),
+      firstFrame: z.boolean(),
+      referenceImage: z.boolean(),
+      referenceVideo: z.boolean(),
+    }),
+  }),
 });
 
 // pa 组口径：游客试玩 / 默认模型 / 锁定默认参数 / 参考素材上限
@@ -130,6 +155,8 @@ export async function PUT(req: NextRequest) {
   const rateLimitNotice = await setRateLimitNotice(input.rateLimitNotice);
   const persona = await setPersona(input.persona);
   const enabled = await setPlaygroundEnabled(input.enabled);
+  const character = await setCharacter(input.character);
+  const minVideoBalance = await setMinVideoBalance(input.minVideoBalance);
 
   const notes: string[] = [];
   if (limitsResult.clampedImages) {
@@ -155,7 +182,7 @@ export async function PUT(req: NextRequest) {
     adminId: admin.id,
     action: "update",
     targetType: "setting",
-    detail: JSON.stringify({ guest, defaultModels, paramPolicy, limits: limitsResult.limits, upload: uploadResult.limits, copy, rateLimitNotice, persona, enabled }),
+    detail: JSON.stringify({ guest, defaultModels, paramPolicy, limits: limitsResult.limits, upload: uploadResult.limits, copy, rateLimitNotice, persona, enabled, character, minVideoBalance }),
     ip: await getClientIp(),
   });
 
@@ -170,6 +197,8 @@ export async function PUT(req: NextRequest) {
     rateLimitNotice,
     persona,
     enabled,
+    character,
+    minVideoBalance,
     notes,
   });
 }

@@ -17,8 +17,8 @@ const HOME_SKILLS = 8;
 // 首页取数：精选 + 后台可控排序（不依赖点赞/收藏/评论/年龄，无补位池）
 // 网站无会员体系，互动数据不作为排序依据；updatedAt 由后台数据操作驱动，前台交互不会触碰
 export default async function Home() {
-  const locale = await getServerLocale();
-  const site = await getPublicSite();
+  // locale 与站点配置互不依赖，并行取数省一次串行等待
+  const [locale, site] = await Promise.all([getServerLocale(), getPublicSite()]);
 
   const selectPrompt = {
     id: true, title: true, type: true, category: true, tags: true,
@@ -56,7 +56,6 @@ export default async function Home() {
       {/* 神器·全能提示词优化器（v0.80 替换原 banner 大图区） */}
       <PromptOptimizer
         source="home"
-        siteName={site.siteName}
         promptCount={promptCount}
         skillCount={skillCount}
         rotatingLines={site.rotatingLines}

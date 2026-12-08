@@ -17,6 +17,8 @@ export const SETTING_KEYS = {
   notice: "playground_rate_limit_notice",
   persona: "playground_persona",
   enabled: "playground_enabled",
+  character: "playground_character",
+  minVideoBalance: "playground_min_video_balance",
 } as const;
 
 // ── 游客试玩 ──
@@ -36,7 +38,7 @@ export interface DefaultModels {
 
 export const DEFAULT_MODELS: DefaultModels = {
   image: "gpt-image-2",
-  video: "doubao-seedance-2-5",
+  video: "doubao-seedance-2-5-260628",
 };
 
 // ── 参数锁定 ──
@@ -95,6 +97,91 @@ export interface PlaygroundSettings {
   persona: string;
   // pa1 实验场总开关：false = 入口隐藏 + 接口拒绝；未配置默认开启
   enabled: boolean;
+  // pa6/pa7/pa12 虚拟角色：名称 / 开场白 / 能力开关
+  character: CharacterConfig;
+  // g23 单次最低余额门槛：只对视频模型生效（图片不受此门槛限制），默认 200
+  minVideoBalance: number;
+}
+
+// ── g23 视频最低余额门槛（积分） ──
+// 图片不适用；视频实际门槛 = max(本配置, 模型系列 advancedConfig.minBalanceCredits)。
+export const MIN_VIDEO_BALANCE_DEFAULT = 200;
+export const MIN_VIDEO_BALANCE_MAX = 1_000_000;
+
+export function normalizeMinVideoBalance(input: unknown): number {
+  if (input == null || input === "") return MIN_VIDEO_BALANCE_DEFAULT;
+  const n = typeof input === "number" ? input : Number(input);
+  if (!Number.isFinite(n)) return MIN_VIDEO_BALANCE_DEFAULT;
+  return Math.min(MIN_VIDEO_BALANCE_MAX, Math.max(0, Math.trunc(n)));
+}
+
+export async function getMinVideoBalanceCredits(): Promise<number> {
+  return normalizeMinVideoBalance(await readJson(SETTING_KEYS.minVideoBalance));
+}
+
+export async function setMinVideoBalance(input: unknown): Promise<number> {
+  const normalized = normalizeMinVideoBalance(input);
+  await writeJson(SETTING_KEYS.minVideoBalance, normalized);
+  return normalized;
+}
+
+// ── pa6/pa7/pa12 虚拟角色：名称、开场白、能力开关 ──
+// 能力开关只控「前台入口与控件是否可用」，不改变模型库能力与计费；
+// 服务端入参同样按这里校验，关掉的能力即使绕过前端也提交不了。
+// 「图生图」当前前台没有独立入口（图片生成只收文字提示词），因此不提供空开关。
+export interface PlaygroundCapabilities {
+  image: boolean;
+  video: boolean;
+  audio: boolean;
+  // 图生视频：首帧 / 尾帧素材入口
+  firstFrame: boolean;
+  referenceImage: boolean;
+  referenceVideo: boolean;
+}
+
+export const DEFAULT_CAPABILITIES: PlaygroundCapabilities = {
+  image: true,
+  video: true,
+  audio: true,
+  firstFrame: true,
+  referenceImage: true,
+  referenceVideo: true,
+};
+
+export interface CharacterConfig {
+  name: string;
+  greeting: string;
+  capabilities: PlaygroundCapabilities;
+}
+
+// 名称留空时前台回落到这个默认角色名
+export const DEFAULT_CHARACTER_NAME = "冰山 AI 助手";
+export const CHARACTER_NAME_MAX_LEN = 40;
+export const CHARACTER_GREETING_MAX_LEN = 500;
+
+export const DEFAULT_CHARACTER: CharacterConfig = {
+  name: "",
+  greeting: "",
+  capabilities: { ...DEFAULT_CAPABILITIES },
+};
+
+export function normalizeCharacter(input: unknown): CharacterConfig {
+  const p = (input ?? {}) as Partial<CharacterConfig>;
+  const caps = (p.capabilities ?? {}) as Partial<PlaygroundCapabilities>;
+  const pick = (key: keyof PlaygroundCapabilities): boolean => caps[key] !== false;
+  return {
+    name: typeof p.name === "string" ? p.name.trim().slice(0, CHARACTER_NAME_MAX_LEN) : "",
+    greeting:
+      typeof p.greeting === "string" ? p.greeting.trim().slice(0, CHARACTER_GREETING_MAX_LEN) : "",
+    capabilities: {
+      image: pick("image"),
+      video: pick("video"),
+      audio: pick("audio"),
+      firstFrame: pick("firstFrame"),
+      referenceImage: pick("referenceImage"),
+      referenceVideo: pick("referenceVideo"),
+    },
+  };
 }
 
 // ── pa1 实验场总开关：与维护模式区分（维护=停接新任务但入口仍在） ──
@@ -303,6 +390,8 @@ export async function getPlaygroundSettings(): Promise<PlaygroundSettings> {
       rateLimitNotice: normalizeRateLimitNotice(parse(SETTING_KEYS.notice)),
       persona: normalizePersona(parse(SETTING_KEYS.persona)),
       enabled: normalizeEnabled(parse(SETTING_KEYS.enabled)),
+      character: normalizeCharacter(parse(SETTING_KEYS.character)),
+      minVideoBalance: normalizeMinVideoBalance(parse(SETTING_KEYS.minVideoBalance)),
     };
   } catch {
     return {
@@ -315,6 +404,8 @@ export async function getPlaygroundSettings(): Promise<PlaygroundSettings> {
       rateLimitNotice: DEFAULT_RATE_LIMIT_NOTICE,
       persona: DEFAULT_PERSONA,
       enabled: DEFAULT_ENABLED,
+      character: { ...DEFAULT_CHARACTER, capabilities: { ...DEFAULT_CAPABILITIES } },
+      minVideoBalance: MIN_VIDEO_BALANCE_DEFAULT,
     };
   }
 }
@@ -374,6 +465,12 @@ export async function setPersona(text: unknown): Promise<string> {
 export async function setPlaygroundEnabled(input: unknown): Promise<boolean> {
   const normalized = normalizeEnabled(input);
   await writeJson(SETTING_KEYS.enabled, normalized);
+  return normalized;
+}
+
+export async function setCharacter(input: unknown): Promise<CharacterConfig> {
+  const normalized = normalizeCharacter(input);
+  await writeJson(SETTING_KEYS.character, normalized);
   return normalized;
 }
 

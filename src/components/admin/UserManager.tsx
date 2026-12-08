@@ -8,6 +8,7 @@ import Pagination from "@/components/Pagination";
 import UserAvatar from "@/components/UserAvatar";
 import MembershipLevelManager from "@/components/admin/MembershipLevelManager";
 import { adminFetch } from "@/lib/admin-fetch";
+import { ADMIN_BASE } from "@/lib/admin-path";
 
 type Row = {
   id: number;
@@ -91,7 +92,7 @@ export default function UserManager() {
       .catch(() => {});
   }, []);
 
-  // 运营告警里的会员链接：/guanli-7k2m9x/users?q=<账号名>，进入后自动带入搜索；
+  // 运营告警里的会员链接：${ADMIN_BASE}/users?q=<账号名>（见 OperationalAlerts），进入后自动带入搜索；
   // 同时恢复筛选与分页（详情页返回时保留现场）。
   useEffect(() => {
     const sp = new URLSearchParams(window.location.search);
@@ -313,7 +314,7 @@ export default function UserManager() {
               <tr
                 key={u.id}
                 onClick={() => {
-                  if (!sys) router.push(`/guanli-7k2m9x/users/${u.id}`);
+                  if (!sys) router.push(`${ADMIN_BASE}/users/${u.id}`);
                 }}
                 className={
                   "border-t border-zinc-800/70 " +

@@ -98,7 +98,7 @@
 ## 九大改造第 1 期：独立管理员体系（2026-06）
 
 67. **`requireAdmin()` 现在返回 `AdminAccount`，不是 User**（src/lib/auth.ts）；`requirePerm()` 返回 `{admin, user(=admin 别名), ok}`。后台代码里的 `admin.id` 是管理员表 PK，**绝不能写进 `Prompt.userId`**（外键指向 User 表，类型上能过、运行时外键炸）。后台发提示词：`const sys = await getSystemUser()`（lib/system-user.ts，membershipLevel=importer 的 `system` 账号），`userId: sys.id, adminAuthorId: admin.id`。
-68. 双 Cookie 互不通用：会员 `token`（JWT `{uid,t:"u"}`，30d）、管理员 `admin_token`（`{aid,t:"a"}`，7d）；前台页面判断"当前会员是不是管理员"要用 `getCurrentAdmin()`，**不存在 user.role 了**（账号类别改由 `User.membershipLevel` → `membership_level` 表达）。
+68. 双 Cookie 互不通用：会员 `token`（JWT `{uid,t:"u"}`，30d）、管理员 `crazy_token`（曾用名 admin_token，`{aid,t:"a"}`，7d）；前台页面判断"当前会员是不是管理员"要用 `getCurrentAdmin()`，**不存在 user.role 了**（账号类别改由 `User.membershipLevel` → `membership_level` 表达）。
 69. AdminLog 新日志一律 `logAdminAction({ adminId })`（参数从 userId 改名）；日志展示/查询 include `admin`，兼容历史 `user`；日志页是服务端直查 DB（`?q=账号名` 模糊，OR 匹配 admin/user 的 username contains insensitive），不经过 /api/admin/logs（该 API 同步保留）。
 70. 账号唯一性是**双表查重**：注册/后台建会员/建管理员都要同时查 User.username 与 AdminAccount.username；email/phone 在 User 表唯一，后台改会员资料时排除自身 ID。
 71. 注册字段配置链：SiteSetting 键 `register`（allowRegister + fields.email/nickname/phone = off/optional/required）→ getPublicSite().registerFields → `/api/settings` 公开 → AuthForm 注册模式动态渲染；注册接口用动态 zod shape。allowRegister 优先级 register.allowRegister > site.allowRegister > basic.allowRegister。改设置后 saveSetting 清缓存（30s TTL）。

@@ -8,9 +8,12 @@ import { ADMIN_BASE } from "@/lib/admin-path";
 export default function LogoutButton({
   admin = false,
   className,
+  icon,
 }: {
   admin?: boolean;
   className?: string;
+  // 可选前置图标（会员中心左侧菜单用 🚪，与其他菜单项 emoji 图标同风格）
+  icon?: string;
 }) {
   const locale = useLocale();
   return (
@@ -25,6 +28,7 @@ export default function LogoutButton({
         "rounded-lg border border-zinc-700 px-4 py-2 text-sm text-zinc-300 hover:border-rose-500 hover:text-rose-300"
       }
     >
+      {icon && <span className="text-lg leading-none">{icon}</span>}
       {t(locale, "nav.logout")}
     </button>
   );

@@ -109,20 +109,7 @@ export default function RechargeClient({ packs, channels }: { packs: Pack[]; cha
   ).code;
 
   return (
-    <div className="mx-auto w-full max-w-3xl">
-      {/* 头部横幅 */}
-      <div
-        className="relative overflow-hidden rounded-2xl border border-emerald-500/20 p-5"
-        style={{
-          backgroundImage:
-            "radial-gradient(600px 200px at 10% -40%, rgba(16,185,129,0.18), transparent 60%), radial-gradient(500px 220px at 110% 130%, rgba(99,102,241,0.14), transparent 60%)",
-          backgroundColor: "rgba(24,24,27,0.6)",
-        }}
-      >
-        <div className="text-lg font-bold text-zinc-50">{t(locale, "recharge.title")}</div>
-        <div className="mt-1 text-sm text-zinc-400">{t(locale, "recharge.subtitle")}</div>
-      </div>
-
+    <div className="w-full">
       {/* 积分包卡片 */}
       <h2 className="mb-3 mt-7 text-base font-semibold text-zinc-200">{t(locale, "recharge.packTitle")}</h2>
       <div className="mb-8 grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -135,7 +122,7 @@ export default function RechargeClient({ packs, channels }: { packs: Pack[]; cha
               onClick={() => setPackCode(p.packCode)}
               className={`relative overflow-hidden rounded-2xl border p-5 text-left transition ${
                 active
-                  ? "border-emerald-500 bg-emerald-500/10 shadow-[0_0_24px_-8px_rgba(16,185,129,0.5)]"
+                  ? "border-sky-400/70 bg-sky-500/10 shadow-[0_0_24px_-8px_rgba(56,189,248,0.55)]"
                   : "border-zinc-800 bg-zinc-900/60 hover:-translate-y-0.5 hover:border-zinc-600"
               }`}
             >
@@ -147,7 +134,7 @@ export default function RechargeClient({ packs, channels }: { packs: Pack[]; cha
               <div className="text-2xl font-bold text-zinc-50">
                 ¥{p.priceCents / 100}
               </div>
-              <div className="mt-2 text-lg font-semibold text-emerald-300">
+              <div className="mt-2 text-lg font-semibold text-sky-300">
                 {t(locale, "recharge.credits", { n: p.credits })}
               </div>
               {p.bonusCredits > 0 && (
@@ -162,7 +149,7 @@ export default function RechargeClient({ packs, channels }: { packs: Pack[]; cha
               </div>
               <span
                 className={`absolute bottom-4 right-4 flex h-5 w-5 items-center justify-center rounded-full border text-xs ${
-                  active ? "border-emerald-400 bg-emerald-500 text-zinc-950" : "border-zinc-700 text-transparent"
+                  active ? "border-sky-300 bg-sky-400 text-zinc-950" : "border-zinc-700 text-transparent"
                 }`}
               >
                 ✓
@@ -187,7 +174,7 @@ export default function RechargeClient({ packs, channels }: { packs: Pack[]; cha
               onClick={() => setChannel(c.channel)}
               className={`rounded-xl border px-5 py-2.5 text-sm transition ${
                 activeChannel === c.channel
-                  ? "border-emerald-500 bg-emerald-500/10 text-emerald-300 shadow-[0_0_18px_-8px_rgba(16,185,129,0.6)]"
+                  ? "border-sky-400/70 bg-sky-500/10 text-sky-300 shadow-[0_0_18px_-8px_rgba(56,189,248,0.6)]"
                   : "border-zinc-800 bg-zinc-900/60 text-zinc-300 hover:border-zinc-600"
               }`}
             >
@@ -219,7 +206,7 @@ export default function RechargeClient({ packs, channels }: { packs: Pack[]; cha
           type="button"
           onClick={buy}
           disabled={busy || noChannel || !packCode}
-          className="rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-400 px-8 py-2.5 text-sm font-semibold text-zinc-950 shadow-[0_8px_24px_-10px_rgba(16,185,129,0.7)] transition hover:brightness-110 disabled:opacity-50"
+          className="rounded-xl bg-gradient-to-r from-[#2b6df6] to-[#38d9f0] px-8 py-2.5 text-sm font-semibold text-white shadow-[0_8px_24px_-10px_rgba(56,189,248,0.8)] transition hover:brightness-110 disabled:opacity-50"
         >
           {busy ? t(locale, "recharge.creating") : sel ? `${t(locale, "recharge.buy")} ¥${sel.priceCents / 100}` : t(locale, "recharge.buy")}
         </button>
@@ -254,7 +241,7 @@ export default function RechargeClient({ packs, channels }: { packs: Pack[]; cha
             type="button"
             onClick={mockPay}
             disabled={busy}
-            className="mt-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-300 transition hover:bg-emerald-500/20 disabled:opacity-50"
+            className="mt-3 rounded-xl border border-sky-400/40 bg-sky-500/10 px-4 py-2 text-sm text-sky-300 transition hover:bg-sky-500/20 disabled:opacity-50"
           >
             {t(locale, "recharge.mockPay")}
           </button>

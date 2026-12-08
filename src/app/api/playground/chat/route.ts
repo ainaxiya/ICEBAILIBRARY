@@ -6,6 +6,7 @@ import { billing } from "@/lib/gateway/billing";
 import { resolveRequestId } from "@/lib/gateway/idempotency";
 import { callChatForProtocol } from "@/lib/gateway/adapters";
 import { checkChatParams } from "@/lib/gateway/capabilities";
+import { estimateMessagesTokens, resolveContextWindow } from "@/lib/gateway/context-window";
 import {
   displayMemberCredits,
   estimateCredits,
@@ -220,11 +221,23 @@ export async function POST(req: NextRequest) {
     return fail(400, `该模型不支持参数：${capCheck.unsupported.join(", ")}`, "unsupported_parameter");
   }
 
+  const estOutput = body.max_tokens ?? 1024;
+  // 超长预检：按模型上下文窗口先拦一道，避免把超长请求发给上游再被 400 拒掉
+  // （旧逻辑会把 400 当通道失败，换 3 个 Key 重发同一个超大请求，最后只回「服务不可用」）
+  const contextWindow = resolveContextWindow(route.model.name, route.model.capabilities);
+  const estInput = estimateMessagesTokens(upstreamMessages);
+  if (estInput + estOutput > contextWindow) {
+    return fail(
+      400,
+      `内容太长：本次输入约 ${estInput.toLocaleString("en-US")} tokens，已超过所选模型「${route.model.name}」的上下文上限 ${contextWindow.toLocaleString("en-US")} tokens，请缩短内容。`,
+      "context_too_long",
+      { estimatedTokens: estInput, maxOutputTokens: estOutput, contextWindow, model: route.model.name }
+    );
+  }
+
   // L1：绑定端点 + 模型 + 请求体指纹（含 skillIds），防止同一 Key 跨端点/换参数复用旧扣费
   const requestId = resolveRequestId(actorId, req, { endpoint: "playground.chat", model: body.model, body });
   const started = Date.now();
-  const estInput = Math.ceil(JSON.stringify(upstreamMessages).length / 4);
-  const estOutput = body.max_tokens ?? 1024;
   const estCredits = estimateCredits({ pricings: [pricing] }, { input: estInput, output: estOutput });
 
   const baseUsage: Omit<UsageInput, "status" | "costMilli" | "paidCredits" | "vendorKeyId"> = {

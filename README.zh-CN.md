@@ -75,7 +75,7 @@ CompletePrompt/
 │  ├─ app/
 │  │  ├─ (site)/            前台页面：首页、提示词、技能、软件、分类、
 │  │  │                     搜索、实验场、会员中心、发布等
-│  │  ├─ (admin)/guanli-7k2m9x/  后台页面
+│  │  ├─ (admin)/admin-core/  后台页面（对外地址由 src/lib/admin-path.ts 统一配置）
 │  │  ├─ (admin-auth)/      后台登录 / 找回密码
 │  │  ├─ api/               站内 JSON 接口（auth、comments、积分、采集、
 │  │  │                     实验场、cron、上传、设置等）
@@ -121,7 +121,7 @@ node scripts/create-admin.mjs <用户名> <密码>
 npm run dev                                   # http://localhost:3000
 ```
 
-- 后台入口：`http://localhost:3000/guanli-7k2m9x`
+- 后台入口：`http://localhost:3000/guanli-qiukuzi`
 - 示例 `.env` 默认连接本机 Windows PostgreSQL 服务（`localhost:5433`，库 `icebaidata`）。
 - 搜索需本地启动 Meilisearch，并与 `MEILI_HOST` 对应：
 
@@ -165,7 +165,7 @@ npm run dev                                   # http://localhost:3000
 | `PLAYGROUND_MEDIA_STORAGE` | `local`（默认，落 `public/uploads`）或 `s3`。 |
 | `PLAYGROUND_SESSION_RETENTION_DAYS` / `PLAYGROUND_SKILL_WHITELIST` | 会话留存天数（0=保留）/ 技能白名单（空=不限）。 |
 | `VIDEO_TASK_POLL_MS` / `VIDEO_WORKER_CONCURRENCY` | 视频任务轮询间隔（3000 毫秒）/ worker 并发。 |
-| `CRAWL_VIDEO_MAX_MB` / `CRAWL_VIDEO_MAX_SECONDS` / `CRAWL_VIDEO_TIMEOUT_MS` | 采集视频体积、时长上限与下载超时；超限降级为截帧。 |
+| `CRAWL_VIDEO_MAX_MB` / `CRAWL_VIDEO_TIMEOUT_MS` | 采集视频体积上限（默认 800MB，不限时长）与下载超时（默认 30 分钟）；超限降级为截帧。 |
 | `BYTEDANCE_TTS_*` | 字节 TTS 适配器的超时与轮询间隔。 |
 | `DEEPSEEK_API_KEY` | 提示词优化器兜底密钥；后台站点设置优先。 |
 | `K6_*` | 仅本地压测夹具使用。 |

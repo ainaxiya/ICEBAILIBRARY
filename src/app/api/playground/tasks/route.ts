@@ -155,6 +155,15 @@ export async function POST(req: NextRequest) {
     sessionId: requestedSessionId,
   } = parsed.data;
 
+  // ── pa12 能力开关：后台关掉的能力，即使绕过前端也不放行 ──
+  const caps = settings.character.capabilities;
+  if (kind === "image" && !caps.image) {
+    return fail(403, "文生图能力已在后台关闭", "capability_disabled");
+  }
+  if (kind === "video" && !caps.video) {
+    return fail(403, "文生视频能力已在后台关闭", "capability_disabled");
+  }
+
   // ── 预检：模型 / 端点（提前解析，下面的素材与参数校验都以模型库能力为准） ──
   const route = await resolveRoute(modelName);
   if (!route) return fail(404, "模型不存在或已下线", "model_not_found");
@@ -208,6 +217,9 @@ export async function POST(req: NextRequest) {
     if (kind !== "video") {
       return fail(400, "只有视频模型支持首帧图", "unsupported_parameter");
     }
+    if (!caps.firstFrame) {
+      return fail(403, "图生视频素材能力已在后台关闭", "capability_disabled");
+    }
     try {
       imageUrl = normalizeFirstFramePath(rawImageUrl);
       await assertFirstFrameFile(imageUrl);
@@ -246,14 +258,26 @@ export async function POST(req: NextRequest) {
         throw e;
       }
       if (role === "first_frame") {
+        if (!caps.firstFrame) {
+          return fail(403, "图生视频素材能力已在后台关闭", "capability_disabled");
+        }
         if (!cap.firstFrame) return fail(400, "该模型不支持首帧输入", "unsupported_parameter");
         imageUrl = url;
       } else if (role === "last_frame") {
+        if (!caps.firstFrame) {
+          return fail(403, "图生视频素材能力已在后台关闭", "capability_disabled");
+        }
         if (!cap.lastFrame) return fail(400, "该模型不支持尾帧输入", "unsupported_parameter");
         lastFrameUrl = url;
       } else if (role === "reference_image") {
+        if (!caps.referenceImage) {
+          return fail(403, "参考图能力已在后台关闭", "capability_disabled");
+        }
         refImages.push(url);
       } else {
+        if (!caps.referenceVideo) {
+          return fail(403, "参考视频能力已在后台关闭", "capability_disabled");
+        }
         refVideos.push(url);
       }
     }

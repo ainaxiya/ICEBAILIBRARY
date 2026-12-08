@@ -54,8 +54,9 @@ const INDEXES = {
     settings: async (idx) => {
       await idx.updateFilterableAttributes(["type", "tags", "category", "language"]);
       await idx.updateSortableAttributes(["likeCount", "viewCount", "createdAtTs"]);
-      // 标题/描述优先于正文参与排名，正文只做兜底匹配（热度加权在搜索页层补偿）
-      await idx.updateSearchableAttributes(["title", "description", "tags", "content", "promptCode", "sourceAuthor"]);
+      // 标题/描述/标签优先参与排名，正文 content 降权到末位只做兜底匹配（热度加权在搜索页层补偿）
+      await idx.updateSearchableAttributes(["title", "description", "tags", "promptCode", "sourceAuthor", "content"]);
+      await idx.updateTypoTolerance({ minWordSizeForTypos: { oneTypo: 6, twoTypos: 10 } });
     },
   },
   skills: {
@@ -85,6 +86,7 @@ const INDEXES = {
       await idx.updateFilterableAttributes(["tags", "categoryId", "categorySlug", "language"]);
       await idx.updateSortableAttributes(["viewCount", "copyCount", "createdAtTs"]);
       await idx.updateSearchableAttributes(["name", "summary", "tags", "skillMd"]);
+      await idx.updateTypoTolerance({ minWordSizeForTypos: { oneTypo: 6, twoTypos: 10 } });
     },
   },
   software: {

@@ -147,6 +147,11 @@ const BY_CODE: Record<string, Spec> = {
     detail: "超出该接口允许的上限，请压缩或裁剪后重新上传。",
     actions: [PLAYGROUND],
   },
+  context_too_long: {
+    title: "内容太长",
+    detail: "本次输入加上输出预留已超过所选模型的上下文上限。请缩短内容，或换用上下文更大的模型。",
+    actions: [PLAYGROUND],
+  },
 };
 
 const BY_STATUS: Record<number, Spec> = {

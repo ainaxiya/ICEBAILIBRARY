@@ -10,7 +10,10 @@ import FavoritesPanel from "./FavoritesPanel";
 import ModelsPanel from "./ModelsPanel";
 import MemberOverview, { type OverviewData } from "./MemberOverview";
 import KeyIntegrationDialog from "./KeyIntegrationDialog";
+import ProfileSettings from "./ProfileSettings";
+import LogoutButton from "@/components/LogoutButton";
 import RechargeClient from "@/components/RechargeClient";
+import RechargeHero from "@/components/RechargeHero";
 import { assetTypeIcon } from "@/lib/asset-types";
 
 // ─── P4 用户中心：会员中心分区（余额 / 充值记录 / 用量明细 / 我的资产 / 消息·工单 / 我的发布） ───
@@ -183,7 +186,8 @@ type TabKey =
 const MENU: { key: TabKey; icon: string; labelKey: DictKey }[] = [
   { key: "overview", icon: "🏠", labelKey: "member.tabOverview" },
   { key: "favorites", icon: "❤️", labelKey: "member.tabFavorites" },
-  { key: "posts", icon: "📝", labelKey: "member.tabPosts" },
+  // 「我的发布」暂时下线（功能保留）：取消注释即恢复；下线期间 ?tab=posts 直连会自动回落到概览
+  // { key: "posts", icon: "📝", labelKey: "member.tabPosts" },
   { key: "assets", icon: "🗂️", labelKey: "member.tabAssets" },
   { key: "apikeys", icon: "🔑", labelKey: "member.tabApiKeys" },
   { key: "usage", icon: "📊", labelKey: "member.tabUsage" },
@@ -666,12 +670,7 @@ export default function MemberCenter({
                   key={x.key}
                   type="button"
                   onClick={() => {
-                    // 资料改为独立页面（弹层装不下完整资料）
-                    if (x.key === "profile") {
-                      router.push("/user/profile");
-                      setDrawerOpen(false);
-                      return;
-                    }
+                    // 资料改为会员中心内 Tab（保留左侧菜单，不再跳独立页）
                     if (x.key === "messages") setMsgSection("tickets");
                     setTab(x.key);
                     setDrawerOpen(false);
@@ -682,6 +681,8 @@ export default function MemberCenter({
                   <span>{t(locale, x.labelKey)}</span>
                 </button>
               ))}
+              {/* 退出登录：菜单最后一项（与其他菜单项同风格 emoji 图标） */}
+              <LogoutButton className="mc-menu-item w-full justify-start !py-3.5 !text-base" icon="🚪" />
             </div>
           </div>
         </nav>
@@ -701,10 +702,6 @@ export default function MemberCenter({
                   key={x.key}
                   type="button"
                   onClick={() => {
-                    if (x.key === "profile") {
-                      router.push("/user/profile");
-                      return;
-                    }
                     if (x.key === "messages") setMsgSection("tickets");
                     setTab(x.key);
                     scrollContentIntoView();
@@ -715,6 +712,8 @@ export default function MemberCenter({
                   <span className="whitespace-nowrap">{t(locale, x.labelKey)}</span>
                 </button>
               ))}
+              {/* 退出登录：菜单最后一项（与其他菜单项同风格 emoji 图标） */}
+              <LogoutButton className="mc-menu-item w-full justify-start" icon="🚪" />
             </div>
           </nav>
 
@@ -1423,15 +1422,12 @@ export default function MemberCenter({
 
       {/* ── 充值中心（积分包 + 支付通道，与 /recharge 同源） ── */}
       {tab === "recharge" && (
-        <div>
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-            <h3 className="mc-section-title">充值中心</h3>
-            <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 px-4 py-2">
-              <span className="text-xs text-zinc-500">当前积分</span>
-              <span className="ml-2 text-lg font-bold text-emerald-400">{overview.balance.toLocaleString()}</span>
-            </div>
+        <div className="mx-auto w-full max-w-5xl">
+          {/* 充值中心 Hero：与独立充值页同款（AI少女/余额/广告 banner），标题用「充值中心」 */}
+          <RechargeHero balance={overview.balance} title="充值中心" />
+          <div className="mt-6">
+            <RechargeClient packs={rechargePacks} channels={payChannels} />
           </div>
-          <RechargeClient packs={rechargePacks} channels={payChannels} />
         </div>
       )}
 
@@ -1440,6 +1436,9 @@ export default function MemberCenter({
 
       {/* ── 收藏夹 ── */}
       {tab === "favorites" && <FavoritesPanel />}
+
+      {/* ── 资料修改（会员中心内 Tab，左侧菜单保留） ── */}
+      {tab === "profile" && <ProfileSettings />}
 
       {/* ── 模型列表 ── */}
       {tab === "models" && <ModelsPanel />}

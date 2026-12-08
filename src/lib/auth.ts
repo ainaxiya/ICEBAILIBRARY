@@ -50,7 +50,9 @@ function adminSecret(): Uint8Array {
 
 // 会员与管理员使用各自独立的 Cookie，互不相通
 const COOKIE = "token";
-const ADMIN_COOKIE = "admin_token";
+// 后台登录态 Cookie 名（曾用名 admin_token，按站主要求改为 crazy_token；
+// 改名后旧 cookie 失效，部署后已登录的管理员需重新登录一次）
+const ADMIN_COOKIE = "crazy_token";
 
 // 令牌有效期（天）：从 .env 读取，缺省与历史值一致（会员 30 天 / 管理员 7 天）
 const USER_TOKEN_DAYS = Number(process.env.JWT_USER_TTL_DAYS) || 30;

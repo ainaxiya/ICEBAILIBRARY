@@ -46,7 +46,7 @@
 ### AdminAccount（后台管理员）
 - `username`(unique)、`passwordHash`、`status`(active|disabled)
 - `isSuper`=true 全部权限；否则按 `adminRole.permissions`
-- 与 User 无外键，Cookie 使用独立 `admin_token`
+- 与 User 无外键，Cookie 使用独立 `crazy_token`（曾用名 admin_token）
 
 ### Prompt（提示词）
 - 内容：`title`、`content`(Text)、`description`(Text)、`tags String[]`

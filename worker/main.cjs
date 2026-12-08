@@ -728,6 +728,69 @@ var init_apikey_quota = __esm({
   }
 });
 
+// src/lib/playground/settings.ts
+function normalizeMinVideoBalance(input) {
+  if (input == null || input === "") return MIN_VIDEO_BALANCE_DEFAULT;
+  const n = typeof input === "number" ? input : Number(input);
+  if (!Number.isFinite(n)) return MIN_VIDEO_BALANCE_DEFAULT;
+  return Math.min(MIN_VIDEO_BALANCE_MAX, Math.max(0, Math.trunc(n)));
+}
+async function getMinVideoBalanceCredits() {
+  return normalizeMinVideoBalance(await readJson(SETTING_KEYS.minVideoBalance));
+}
+async function readJson(key) {
+  try {
+    const row = await db.siteSetting.findUnique({ where: { key } });
+    if (!row) return null;
+    return JSON.parse(row.value);
+  } catch {
+    return null;
+  }
+}
+var SETTING_KEYS, IMAGE_FORMAT_OPTIONS, VIDEO_FORMAT_OPTIONS, DEFAULT_UPLOAD_LIMITS, MIN_VIDEO_BALANCE_DEFAULT, MIN_VIDEO_BALANCE_MAX, DEFAULT_CAPABILITIES, DEFAULT_CHARACTER, GUEST_TTL_MS;
+var init_settings = __esm({
+  "src/lib/playground/settings.ts"() {
+    init_db();
+    SETTING_KEYS = {
+      guest: "playground_guest_trial",
+      defaults: "playground_defaults",
+      lock: "playground_param_lock",
+      limits: "playground_reference_limits",
+      upload: "playground_upload_limits",
+      copy: "playground_task_copy",
+      notice: "playground_rate_limit_notice",
+      persona: "playground_persona",
+      enabled: "playground_enabled",
+      character: "playground_character",
+      minVideoBalance: "playground_min_video_balance"
+    };
+    IMAGE_FORMAT_OPTIONS = ["jpg", "png", "webp", "gif"];
+    VIDEO_FORMAT_OPTIONS = ["mp4", "webm"];
+    DEFAULT_UPLOAD_LIMITS = {
+      imageMaxMB: 10,
+      videoMaxMB: 100,
+      imageFormats: [...IMAGE_FORMAT_OPTIONS],
+      videoFormats: [...VIDEO_FORMAT_OPTIONS]
+    };
+    MIN_VIDEO_BALANCE_DEFAULT = 200;
+    MIN_VIDEO_BALANCE_MAX = 1e6;
+    DEFAULT_CAPABILITIES = {
+      image: true,
+      video: true,
+      audio: true,
+      firstFrame: true,
+      referenceImage: true,
+      referenceVideo: true
+    };
+    DEFAULT_CHARACTER = {
+      name: "",
+      greeting: "",
+      capabilities: { ...DEFAULT_CAPABILITIES }
+    };
+    GUEST_TTL_MS = 30 * 24 * 60 * 60 * 1e3;
+  }
+});
+
 // src/lib/alert-format.ts
 var init_alert_format = __esm({
   "src/lib/alert-format.ts"() {
@@ -813,34 +876,30 @@ async function claimBillingDecision(userId, requestId, kind) {
     return row?.refId === "settle" || row?.refId === "refund" ? row.refId : null;
   }
 }
-var MEDIA_MIN_BALANCE, SETTLE_CAP_MULT, creditBilling, billing;
+var SETTLE_CAP_MULT, creditBilling, billing;
 var init_billing = __esm({
   "src/lib/gateway/billing.ts"() {
     "use strict";
     init_db();
     init_credits();
     init_apikey_quota();
+    init_settings();
     init_billing_reconcile();
-    MEDIA_MIN_BALANCE = 200n;
     SETTLE_CAP_MULT = 3n;
     creditBilling = {
       async preCheck(userId, estCredits, endpointType, minBalanceCredits = 0, apiKeyId = null) {
         const balance = await getBalance(userId);
-        if (minBalanceCredits > 0 && balance < BigInt(minBalanceCredits)) {
+        const seriesMin = Math.max(0, Math.trunc(minBalanceCredits || 0));
+        const videoMin = endpointType === "video" ? await getMinVideoBalanceCredits() : 0;
+        const required = Math.max(seriesMin, videoMin);
+        if (required > 0 && balance < BigInt(required)) {
           const bal = Number(balance);
           return {
             ok: false,
             code: "min_balance_required",
-            required: minBalanceCredits,
+            required,
             balance: bal,
-            error: `This model series requires an account balance of at least ${minBalanceCredits} credits (current ${bal})`
-          };
-        }
-        if ((endpointType === "image" || endpointType === "video") && balance < MEDIA_MIN_BALANCE) {
-          return {
-            ok: false,
-            code: "insufficient_credits",
-            error: "Insufficient credits: image/video generation requires at least 200 credits"
+            error: `This ${endpointType === "video" ? "video model" : "model"} requires an account balance of at least ${required} credits (current ${bal})`
           };
         }
         if (balance < BigInt(Math.max(0, Math.ceil(estCredits)))) {

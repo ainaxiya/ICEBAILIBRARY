@@ -1,7 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
-// 富文本编辑器本地样式（随应用打包，不依赖 CDN）
-import "reactjs-tiptap-editor/style.css";
 import { getPublicSite } from "@/lib/settings";
 import RouteProgress from "@/components/RouteProgress";
 
@@ -32,15 +30,21 @@ export async function generateMetadata(): Promise<Metadata> {
     other: {
       "msvalidate.01": "3C18526CAAF6F9910D2C2C1C841D8F73",
     },
-    icons: {
-      icon: site.favicon,
-      apple: site.appleIcon,
-      other: [
+    icons: (() => {
+      // 后台上传自定义图标时 favicon32/icon192/appIcon 可能与 favicon 同 URL，
+      // 直接输出会产生重复 <link>（浏览器对同一 favicon 反复发起请求）。按 URL 去重。
+      const seen = new Set<string>();
+      const other = [
         { url: site.favicon32, sizes: "32x32", type: "image/png" },
         { url: site.icon192, sizes: "192x192", type: "image/png" },
         { url: site.appIcon, sizes: "512x512", type: "image/png" },
-      ],
-    },
+      ].filter((i) => {
+        if (!i.url || i.url === site.favicon || seen.has(i.url)) return false;
+        seen.add(i.url);
+        return true;
+      });
+      return { icon: site.favicon, apple: site.appleIcon, other };
+    })(),
     openGraph: {
       title: titleDefault,
       description: site.description,

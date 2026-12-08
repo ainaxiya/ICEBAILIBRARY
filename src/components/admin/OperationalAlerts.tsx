@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { featureLabel } from "@/lib/alert-format";
 import { ALERT_TYPE_KEYS, ALERT_TYPE_LABELS } from "@/lib/admin/alert-subscription";
+import { ADMIN_BASE } from "@/lib/admin-path";
 
 // ─── P6 后台：运营告警（告警列表 + 阈值配置 + 手动巡检 + 自动巡检总开关） ───
 
@@ -119,7 +120,7 @@ function AlertMeta({ a }: { a: Alert }) {
     <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-zinc-500">
       {username ? (
         <a
-          href={`/guanli-7k2m9x/users?q=${encodeURIComponent(username)}`}
+          href={`${ADMIN_BASE}/users?q=${encodeURIComponent(username)}`}
           className="text-emerald-400 hover:underline"
           title="查看该会员资料"
         >

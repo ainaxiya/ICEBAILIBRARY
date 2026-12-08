@@ -1,20 +1,23 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import Link from "next/link";
-import { imageSize, type ImageRatio, type ImageResolution } from "@/lib/playground/media-spec";
-import { explainApiError, type ErrorGuide } from "@/lib/error-guide";
 import ApiErrorDialog from "@/components/ApiErrorDialog";
 import SiteVideoPlayer from "@/components/media/SiteVideoPlayer";
+import { explainApiError, type ErrorGuide } from "@/lib/error-guide";
+import { imageSize, type ImageRatio, type ImageResolution } from "@/lib/playground/media-spec";
 import {
   durationOptions,
   type VideoCapability,
 } from "@/lib/playground/video-capability";
+import Image from "next/image";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 // 与后端（route.ts / media-task-runner.ts）同一套硬约束：图片宽高 ≥300px、参考视频 ≤30s
 const MIN_IMAGE_SIDE = 300;
 const MAX_REFERENCE_VIDEO_SECONDS = 30;
+// 输入上限：与提交 schema（/api/playground/chat）保持一致；多段提示词带入也按拼装后的整体长度截断
+const INPUT_MAX = 20000;
 
 // pa25：上传格式按后台配置的 kind 映射为 input accept；空数组 = 该类型禁止上传
 const IMAGE_ACCEPT_BY_KIND: Record<string, string> = {
@@ -487,11 +490,12 @@ export default function PlaygroundChat({
   avatarUrl = null,
   avatarIsDefault = true,
   guestTrial = { enabled: false, maxTrials: 0 },
-  defaultModels = { image: "gpt-image-2", video: "doubao-seedance-2-5" },
+  defaultModels = { image: "gpt-image-2", video: "doubao-seedance-2-5-260628" },
   lockDefaults = false,
   referenceLimits = { maxReferenceImages: null, maxReferenceVideos: null },
   uploadLimits = DEFAULT_UPLOAD_LIMITS,
   taskCopy = DEFAULT_TASK_COPY,
+  character = { name: "", greeting: "", capabilities: { image: true, video: true, audio: true, firstFrame: true, referenceImage: true, referenceVideo: true } },
 }: {
   models: PlaygroundModel[];
   loggedIn: boolean;
@@ -521,6 +525,19 @@ export default function PlaygroundChat({
   };
   /** 任务状态文案（后台可配，pa31） */
   taskCopy?: { queued: string; running: string; failed: string; timeout: string };
+  /** pa6/pa7/pa12 虚拟角色：名称、开场白、能力开关 */
+  character?: {
+    name: string;
+    greeting: string;
+    capabilities: {
+      image: boolean;
+      video: boolean;
+      audio: boolean;
+      firstFrame: boolean;
+      referenceImage: boolean;
+      referenceVideo: boolean;
+    };
+  };
 }) {
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
@@ -836,6 +853,36 @@ export default function PlaygroundChat({
 
   const currentModel = models.find((m) => m.name === model) || models[0];
   const activeKind: ModelKind = lockedKind ?? currentModel?.kind ?? "chat";
+
+  // pa6/pa7/pa12：角色名称 / 开场白 / 能力开关（后台「虚拟角色设置」下发）
+  const charName = character.name.trim();
+  const charGreeting = character.greeting.trim();
+  const caps = character.capabilities;
+  // 能力开关只拦「图像 / 视频 / 音频」三类生成入口；对话入口始终保留
+  const kindEnabled = (k: ModelKind): boolean =>
+    k === "chat" ? true : k === "image" ? caps.image : k === "video" ? caps.video : caps.audio;
+
+  // 能力被后台关掉时：解除提示词类型锁定，并把模型拨回仍可用的类型
+  useEffect(() => {
+    if (lockedKind && !kindEnabled(lockedKind)) {
+      setLockedKind(null);
+      setLockTitle("");
+    }
+  }, [lockedKind, caps.image, caps.video, caps.audio]);
+  useEffect(() => {
+    if (kindEnabled(activeKind)) return;
+    const fallback = models.find((m) => kindEnabled(m.kind));
+    if (fallback) setModel(fallback.name);
+  }, [activeKind, model, models, caps.image, caps.video, caps.audio]);
+  // 素材入口被关掉时清空已选素材，避免带着不可见的素材提交
+  useEffect(() => {
+    if (!caps.firstFrame) {
+      setVidFirst(null);
+      setVidLast(null);
+    }
+    if (!caps.referenceImage) setVidRefImages([]);
+    if (!caps.referenceVideo) setVidRefVideos([]);
+  }, [caps.firstFrame, caps.referenceImage, caps.referenceVideo]);
 
   // 图片档位门禁：模型未验证的档位在 select 里 disabled，切换模型后把越界选择拨回可用档
   const imgSpec = currentModel?.imageSpec ?? null;
@@ -1393,6 +1440,7 @@ export default function PlaygroundChat({
   // 优先用后台设定的默认图片/视频模型，其次取该类型第一个模型；没有模型时给出提示。
   function pickKind(kind: ModelKind) {
     if (blockGuest()) return;
+    if (!kindEnabled(kind)) return;
     // 已是当前类型时不重置模型，只回到工作台（避免把用户手选的模型换掉）
     if (activeKind === kind) {
       setDrawerOpen(false);
@@ -1543,10 +1591,12 @@ export default function PlaygroundChat({
     setSegTitle("");
     setSegments([]);
     // 多段提示词也直接拼进输入框，不再打开分段面板；点击带入即代表要覆盖输入框使用
+    // 分段标记会额外增加字符，按拼装后的整体长度截断，确保不超过输入上限
     setInput(
-      segs.length >= 2
+      (segs.length >= 2
         ? segs.map((s) => `【第 ${s.no} 段】\n${s.text}`).join("\n\n")
         : opts.content
+      ).slice(0, INPUT_MAX)
     );
     setLoadedPrompt(
       opts.kind === "prompt" && opts.id
@@ -1583,7 +1633,7 @@ export default function PlaygroundChat({
     setInput((prev) => {
       const block = `【第 ${seg.no} 段】\n${seg.text}`;
       const base = prev.replace(/\s+$/, "");
-      return base ? `${base}\n\n${block}\n\n` : `${block}\n\n`;
+      return (base ? `${base}\n\n${block}\n\n` : `${block}\n\n`).slice(0, INPUT_MAX);
     });
     setInsertedNos((prev) => (prev.includes(seg.no) ? prev : [...prev, seg.no]));
   }
@@ -1648,7 +1698,7 @@ export default function PlaygroundChat({
             <PlaygroundMark className="h-4 w-4" />
           </span>
           <span className="min-w-0 leading-tight">
-            <span className="block truncate text-xs font-semibold text-zinc-100">冰山实验场</span>
+            <span className="block truncate text-xs font-semibold text-zinc-100">{charName || "冰山实验场"}</span>
             <span className="block truncate text-xs text-zinc-500">AI Playground</span>
           </span>
         </div>
@@ -1752,7 +1802,7 @@ export default function PlaygroundChat({
             )}
           </div>
 
-          {(["image", "video", "audio"] as ModelKind[]).map((k) => {
+          {(["image", "video", "audio"] as ModelKind[]).filter(kindEnabled).map((k) => {
             const label = k === "image" ? "图像生成" : k === "video" ? "视频生成" : "音频生成";
             const count = models.filter((m) => m.kind === k).length;
             return (
@@ -1888,13 +1938,13 @@ export default function PlaygroundChat({
   const remainingCount = remainingSegs.length;
 
   return (
-    <div className="mt-6 overflow-x-clip">
+    <div className="overflow-x-clip">
       {/* 顶部横幅：纯展示介绍（标题 / 说明 / 氛围视觉），不放任何功能按钮 */}
-      <section className="relative mb-4 overflow-hidden rounded-[26px] border border-zinc-800/70 bg-zinc-950">
+      <section className="relative mb-4 overflow-hidden rounded-[26px] border border-[#3b83add1] bg-zinc-950">
         {/* 氛围层：双径向渐变 + 网格遮罩 + 光斑，纯装饰 */}
         <div aria-hidden className="pointer-events-none absolute inset-0">
-          <div className="absolute inset-0 bg-[radial-gradient(120%_130%_at_0%_0%,rgba(16,185,129,0.18),transparent_55%),radial-gradient(110%_120%_at_100%_100%,rgba(56,189,248,0.16),transparent_58%)]" />
-          <div className="absolute inset-0 opacity-[0.14] [background-image:linear-gradient(to_right,rgba(255,255,255,0.14)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.14)_1px,transparent_1px)] [background-size:46px_46px] [mask-image:radial-gradient(ellipse_at_50%_40%,black,transparent_78%)]" />
+          <div className="absolute inset-0" />
+          <div className="absolute inset-0 opacity-[0.35] [background-image:linear-gradient(to_right,rgba(0,100,255,0.4)_1px,transparent_1px),linear-gradient(to_bottom,rgba(0,100,255,0.4)_1px,transparent_1px)] [background-size:36px_36px] [mask-image:radial-gradient(ellipse_at_50%_40%,black,transparent_50%)]" />
           <div className="absolute -top-32 left-1/3 h-72 w-72 rounded-full bg-emerald-400/15 blur-3xl" />
           <div className="absolute -bottom-40 -left-24 h-80 w-80 rounded-full bg-sky-500/15 blur-3xl" />
         </div>
@@ -1927,14 +1977,14 @@ export default function PlaygroundChat({
               </div>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                实验场 · Iceberg Playground
+                {charName ? `${charName} · Iceberg Playground` : "冰山实验场 · 聚合AI实验场"}
               </span>
             </div>
 
             <h1 className="mt-5 text-[26px] font-black leading-[1.15] tracking-tight text-zinc-50 sm:text-4xl lg:text-[42px]">
-              把提示词，
+              HELLO！
               <br className="hidden sm:block" />
-              直接变成作品
+              欢迎使用冰山实验场
             </h1>
             <p className="mt-4 max-w-xl text-sm leading-7 text-zinc-400 sm:text-[15px]">
               同一个工作台里切换文本、图像、视频与音频模型：提示词粘进来就能试跑，
@@ -1949,7 +1999,7 @@ export default function PlaygroundChat({
               ].map((f) => (
                 <li
                   key={f.t}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-zinc-800/60 bg-zinc-900/40 px-3 py-1.5 sm:items-start sm:gap-2 sm:rounded-xl sm:px-3 sm:py-2.5"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#3b83add1] bg-zinc-900/40 px-3 py-1.5 sm:items-start sm:gap-2 sm:rounded-xl sm:px-3 sm:py-2.5"
                 >
                   <svg
                     viewBox="0 0 24 24"
@@ -1972,30 +2022,17 @@ export default function PlaygroundChat({
             </ul>
           </div>
 
-          {/* 右：装饰性输出预览（不可交互、无按钮语义） */}
-          <div aria-hidden className="relative mx-auto w-full max-w-[420px] lg:mx-0">
-            <div className="rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-3 shadow-[0_28px_70px_-24px_rgba(0,0,0,0.9)] backdrop-blur">
-              <div className="flex items-center gap-1.5 px-1 pb-2.5">
-                <span className="h-2 w-2 rounded-full bg-rose-400/60" />
-                <span className="h-2 w-2 rounded-full bg-amber-400/60" />
-                <span className="h-2 w-2 rounded-full bg-emerald-400/60" />
-                <span className="ml-2 text-xs text-zinc-500">playground · 输出预览</span>
-              </div>
-              <div className="space-y-1.5 rounded-xl border border-zinc-800/70 bg-zinc-950/70 p-3">
-                <div className="h-1.5 w-4/5 rounded-full bg-zinc-700/70" />
-                <div className="h-1.5 w-3/5 rounded-full bg-zinc-800" />
-              </div>
-              <div className="mt-2.5 grid grid-cols-3 gap-2">
-                <div className="aspect-square rounded-lg bg-gradient-to-br from-emerald-500/35 via-teal-500/10 to-transparent ring-1 ring-inset ring-white/5" />
-                <div className="aspect-square rounded-lg bg-gradient-to-br from-sky-500/35 via-indigo-500/10 to-transparent ring-1 ring-inset ring-white/5" />
-                <div className="aspect-square rounded-lg bg-gradient-to-br from-violet-500/35 via-fuchsia-500/10 to-transparent ring-1 ring-inset ring-white/5" />
-              </div>
-              <div className="mt-2.5 flex items-center gap-2">
-                <div className="h-1.5 flex-1 rounded-full bg-zinc-800" />
-                <div className="h-1.5 w-10 rounded-full bg-zinc-800" />
-              </div>
-            </div>
-            <div className="pointer-events-none absolute -right-5 -top-5 h-24 w-24 rounded-full bg-emerald-400/20 blur-2xl" />
+          {/* 右：吉祥物（纯装饰，不可交互、无按钮语义） */}
+          <div aria-hidden className="pointer-events-none relative mx-auto w-full max-w-[260px] sm:max-w-[320px] lg:mx-0 lg:justify-self-center">
+            <div className="pointer-events-none absolute inset-8 rounded-full bg-emerald-400/15 blur-3xl" />
+            <Image
+              src="/site-assets/jixiangwu.webp"
+              alt=""
+              width={800}
+              height={875}
+              sizes="(max-width: 640px) 260px, 320px"
+              className="relative h-auto w-full select-none object-contain drop-shadow-[0_24px_50px_rgba(0,0,0,0.55)]"
+            />
           </div>
         </div>
       </section>
@@ -2081,11 +2118,19 @@ export default function PlaygroundChat({
             <div className="mx-auto flex h-full max-w-3xl flex-col items-center justify-center text-center">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-xs text-emerald-200">
                 <PlaygroundMark className="h-3.5 w-3.5" />
-                实验场 · Iceberg Playground
+                {charName ? `${charName} · Iceberg Playground` : "实验场 · Iceberg Playground"}
               </span>
               <h2 className="mt-5 text-2xl font-bold tracking-tight text-zinc-100 sm:text-3xl">
                 想试什么？直接说就好
               </h2>
+              {charGreeting && (
+                <div className="mx-auto mt-4 w-full max-w-xl whitespace-pre-wrap rounded-2xl border border-emerald-500/20 bg-emerald-500/5 px-4 py-3 text-left text-sm leading-6 text-zinc-300">
+                  {charName && (
+                    <span className="mb-1 block text-xs font-medium text-emerald-300">{charName}</span>
+                  )}
+                  {charGreeting}
+                </div>
+              )}
               <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-zinc-500">
                 选好模型、调好参数，把资料库里的提示词或技能直接拿来跑一遍。
                 <br className="hidden sm:block" />
@@ -2133,6 +2178,9 @@ export default function PlaygroundChat({
                     </div>
                   )}
                   <div className={m.role === "user" ? "max-w-[82%]" : "min-w-0 max-w-[92%] flex-1"}>
+                    {m.role === "assistant" && charName && (
+                      <div className="mb-1 text-xs text-zinc-500">{charName}</div>
+                    )}
                     {m.role === "user" ? (
                       <div className="whitespace-pre-wrap rounded-2xl rounded-br-md bg-gradient-to-br from-emerald-500/30 to-teal-600/30 px-4 py-2.5 text-[0.94rem] leading-7 text-zinc-100">
                         {m.content}
@@ -2539,7 +2587,7 @@ export default function PlaygroundChat({
                   }}
                 >
                   <div className="flex flex-wrap items-center gap-1.5">
-                    {vidCap.firstFrame && (
+                    {vidCap.firstFrame && caps.firstFrame && (
                       <MediaChip
                         label="首帧图"
                         accept={imageAccept}
@@ -2551,7 +2599,7 @@ export default function PlaygroundChat({
                         onClear={() => setVidFirst(null)}
                       />
                     )}
-                    {vidCap.lastFrame && (
+                    {vidCap.lastFrame && caps.firstFrame && (
                       <MediaChip
                         label="尾帧图"
                         accept={imageAccept}
@@ -2563,7 +2611,7 @@ export default function PlaygroundChat({
                         onClear={() => setVidLast(null)}
                       />
                     )}
-                    {refImageCap > 0 && (
+                    {caps.referenceImage && refImageCap > 0 && (
                       <MediaChip
                         label={`参考图 ${vidRefImages.length}/${refImageCap}`}
                         accept={imageAccept}
@@ -2575,7 +2623,7 @@ export default function PlaygroundChat({
                         onClear={() => setVidRefImages([])}
                       />
                     )}
-                    {refVideoCap > 0 && (
+                    {caps.referenceVideo && refVideoCap > 0 && (
                       <MediaChip
                         label={`输入视频 ${vidRefVideos.length}/${refVideoCap}`}
                         accept={videoAccept}
@@ -2642,7 +2690,7 @@ export default function PlaygroundChat({
                   }
                 }}
                 rows={2}
-                maxLength={20000}
+                maxLength={INPUT_MAX}
                 placeholder={
                   activeKind === "video"
                     ? "描述你想生成的画面与运镜…"
@@ -2653,12 +2701,8 @@ export default function PlaygroundChat({
               {/* 第三排：字数与发送 */}
               <div className="mt-1 flex items-end justify-between gap-3 px-1">
                 <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 pb-0.5">
-                  <span
-                    className={`text-xs tabular-nums transition-colors ${
-                      input.length > 18000 ? "text-amber-400" : "text-zinc-500"
-                    }`}
-                  >
-                    {input.length} / 20000
+                  <span className="text-xs tabular-nums text-zinc-500">
+                    {input.length} / {INPUT_MAX}
                   </span>
                   <span className="hidden text-xs text-zinc-600 sm:inline">
                     Enter 发送 · Shift+Enter 换行
@@ -2722,7 +2766,7 @@ export default function PlaygroundChat({
                     disabled={busy}
                     className="h-full min-w-0 max-w-[168px] cursor-pointer appearance-none truncate bg-transparent pr-0.5 text-xs font-medium text-zinc-200 outline-none disabled:cursor-not-allowed disabled:text-zinc-500"
                   >
-                  {MODEL_KINDS.map((k) => {
+                  {MODEL_KINDS.filter(kindEnabled).map((k) => {
                     const group = models.filter((m) => m.kind === k);
                     if (!group.length) return null;
                     // 后台设定的默认图片 / 视频模型排在该组第一位

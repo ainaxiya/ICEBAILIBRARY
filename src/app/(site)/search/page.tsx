@@ -1,17 +1,12 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { headers } from "next/headers";
 import { meili } from "@/lib/meili";
 import Pagination from "@/components/Pagination";
 import { getServerLocale, translate as t } from "@/lib/i18n";
 import { db } from "@/lib/db";
 import { skillHref } from "@/lib/skill-link";
-import {
-  SEARCH_BAR_BUTTON_CLASS,
-  SEARCH_BAR_BUTTON_ICON_CLASS,
-  SEARCH_BAR_FORM_CLASS,
-  SEARCH_BAR_ICON_CLASS,
-  SEARCH_BAR_INPUT_CLASS,
-} from "@/lib/search-bar-style";
+import SearchGate from "@/components/search/SearchGate";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +34,13 @@ type TypeKey = (typeof TYPES)[number];
 const TYPE_CFG: Record<TypeKey, { index: string; facet: string }> = {
   prompt: { index: "prompts", facet: "category" },
   skill: { index: "skills", facet: "categorySlug" },
+};
+
+// 结果卡片与合并排序实际用到的字段：显式收窄，避免把整篇 content / skillMd 拉回应用层。
+// 高亮/截断字段由 attributesToHighlight / attributesToCrop 单独声明，不受这里影响。
+const RETRIEVE: Record<TypeKey, string[]> = {
+  prompt: ["id", "title", "description", "viewCount", "createdAtTs", "category"],
+  skill: ["id", "name", "summary", "viewCount", "createdAtTs", "categorySlug"],
 };
 
 const TYPE_STYLE: Record<
@@ -184,6 +186,31 @@ export default async function SearchPage({
   const pageSize = 20;
   const zh = locale === "zh";
 
+  // 服务端强制验证：中间件判定未通过时，这里不查分类、不查 Meili、不渲染任何结果，
+  // 只返回搜索外壳并直接弹验证层（结果不会出现在 HTML / RSC payload 里）。
+  const gated = (await headers()).get("x-search-gate") === "blocked";
+  if (gated && q) {
+    return (
+      <main className="mx-auto w-full max-w-6xl px-4 pb-16 pt-6 sm:px-6">
+        <section className="relative mx-auto max-w-5xl overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/70 px-4 py-4 sm:px-6 sm:py-5">
+          <div aria-hidden className="pointer-events-none absolute -top-28 -right-20 h-72 w-72 rounded-full bg-emerald-500/25 blur-3xl" />
+          <div aria-hidden className="pointer-events-none absolute -bottom-32 -left-16 h-80 w-80 rounded-full bg-royal-400/15 blur-3xl" />
+          <div className="relative">
+            <SearchGate
+              initialQ={q}
+              type={type}
+              category={category}
+              placeholder={t(locale, "search.placeholder")}
+              buttonLabel={t(locale, "search.button")}
+              locale={locale}
+              autoOpen
+            />
+          </div>
+        </section>
+      </main>
+    );
+  }
+
   const [promptCats, skillCats] = await Promise.all([
     db.category.findMany({ orderBy: { sort: "asc" }, select: { slug: true, name: true, nameEn: true } }),
     db.skillCategory.findMany({ orderBy: { sort: "asc" }, select: { slug: true, name: true, nameEn: true } }),
@@ -219,11 +246,14 @@ export default async function SearchPage({
   let total = 0;
   let error = "";
   if (q) {
-    const facetQueries = TYPES.map((tp) => ({
+    // facet 只查当前需要的索引：已选类型时另一个索引的分类计数用不到，省掉一整路查询；
+    // 已选分类时该维度分布不再参与展示，省略 facets 让 Meili 跳过 facet 计算。
+    const facetTypes: TypeKey[] = type ? [type] : [...TYPES];
+    const facetQueries = facetTypes.map((tp) => ({
       indexUid: TYPE_CFG[tp].index,
       q,
       limit: 1,
-      facets: [TYPE_CFG[tp].facet],
+      ...(category ? {} : { facets: [TYPE_CFG[tp].facet] }),
       attributesToRetrieve: ["id"],
     }));
 
@@ -253,6 +283,7 @@ export default async function SearchPage({
       filter: catFilter(tp),
       ...(sort === "new" ? { sort: ["createdAtTs:desc"] } : {}),
       showRankingScore: true,
+      attributesToRetrieve: RETRIEVE[tp],
       ...hlOf(TYPE_CFG[tp].index),
     }));
 
@@ -266,7 +297,7 @@ export default async function SearchPage({
     ]);
 
     if (fr) {
-      TYPES.forEach((tp, i) => {
+      facetTypes.forEach((tp, i) => {
         const r = (fr.results || [])[i] || {};
         const dist = (r.facetDistribution || {})[TYPE_CFG[tp].facet] || {};
         facetCounts[tp] = {
@@ -332,27 +363,15 @@ export default async function SearchPage({
         <div aria-hidden className="pointer-events-none absolute -top-28 -right-20 h-72 w-72 rounded-full bg-emerald-500/25 blur-3xl" />
         <div aria-hidden className="pointer-events-none absolute -bottom-32 -left-16 h-80 w-80 rounded-full bg-royal-400/15 blur-3xl" />
         <div className="relative">
-          {/* 搜索框 */}
-          <form action="/search" method="GET" className={SEARCH_BAR_FORM_CLASS}>
-            {type && <input type="hidden" name="type" value={type} />}
-            {category && <input type="hidden" name="category" value={category} />}
-            <svg viewBox="0 0 24 24" className={SEARCH_BAR_ICON_CLASS} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="11" cy="11" r="7" />
-              <path d="m21 21-4.3-4.3" />
-            </svg>
-            <input
-              name="q"
-              defaultValue={q}
-              placeholder={t(locale, "search.placeholder")}
-              className={SEARCH_BAR_INPUT_CLASS}
-            />
-            <button type="submit" className={SEARCH_BAR_BUTTON_CLASS}>
-              {t(locale, "search.button")}
-              <svg viewBox="0 0 24 24" className={SEARCH_BAR_BUTTON_ICON_CLASS} fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
-                <path d="M5 12h14M13 6l6 6-6 6" />
-              </svg>
-            </button>
-          </form>
+          {/* 搜索框：提交前先过「免验证次数 / 滑动验证」 */}
+          <SearchGate
+            initialQ={q}
+            type={type}
+            category={category}
+            placeholder={t(locale, "search.placeholder")}
+            buttonLabel={t(locale, "search.button")}
+            locale={locale}
+          />
 
           {/* 结果概览 + 已选筛选 + 排序 */}
           {q && (
@@ -433,9 +452,10 @@ export default async function SearchPage({
                   <span className="lg:hidden">{zh ? "全部" : "All"}</span>
                   <span className="hidden lg:inline">{zh ? "全部内容" : "All"}</span>
                 </span>
-                <span className="shrink-0 rounded-full bg-zinc-800 px-1 py-0.5 text-xs tabular-nums text-zinc-400 lg:px-2 lg:text-xs">{facetTotal}</span>
+                {!type && (
+                  <span className="shrink-0 rounded-full bg-zinc-800 px-1 py-0.5 text-xs tabular-nums text-zinc-400 lg:px-2 lg:text-xs">{facetTotal}</span>
+                )}
               </Link>
-
               {/* 三个类型节点（details 展开下级分类） */}
               {TYPES.map((tp) => {
                 const st = TYPE_STYLE[tp];
@@ -450,9 +470,11 @@ export default async function SearchPage({
                         <TypeIcon type={tp} className="h-4 w-4" />
                       </span>
                       <span className="flex-1 truncate">{st.label[zh ? "zh" : "en"]}</span>
-                      <span className="shrink-0 rounded-full bg-zinc-800 px-1 py-0.5 text-xs tabular-nums text-zinc-400 lg:px-2 lg:text-xs">
-                        {facetCounts[tp]?.total ?? 0}
-                      </span>
+                      {facetCounts[tp] && (
+                        <span className="shrink-0 rounded-full bg-zinc-800 px-1 py-0.5 text-xs tabular-nums text-zinc-400 lg:px-2 lg:text-xs">
+                          {facetCounts[tp].total}
+                        </span>
+                      )}
                       <svg
                         viewBox="0 0 24 24"
                         className="h-3 w-3 shrink-0 text-zinc-500 transition-transform group-open:rotate-180 lg:h-3.5 lg:w-3.5"
