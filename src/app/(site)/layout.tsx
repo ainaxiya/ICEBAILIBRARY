@@ -1,16 +1,14 @@
-import Link from "next/link";
-import Script from "next/script";
-import SiteHeader from "@/components/SiteHeader";
 import MobileTabBar from "@/components/MobileTabBar";
-import HideOnRoutes from "@/components/HideOnRoutes";
-import { db } from "@/lib/db";
+import SiteHeader from "@/components/SiteHeader";
 import { getCurrentUser } from "@/lib/auth";
-import { getPublicSite } from "@/lib/settings";
+import { db } from "@/lib/db";
 import { getServerLocale, translate as t } from "@/lib/i18n";
 import { getPlaygroundEnabled } from "@/lib/playground/settings";
-import { APP_VERSION } from "@/lib/version";
 import { safeJsonScript } from "@/lib/rich";
 import { siteUrl } from "@/lib/seo";
+import { getPublicSite } from "@/lib/settings";
+import { APP_VERSION } from "@/lib/version";
+import Link from "next/link";
 
 export const dynamic = "force-dynamic";
 
@@ -39,9 +37,6 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       />
       {/* pb-24：为手机端底部 Tab 栏（52px + 安全区）预留空间，md 起 Tab 隐藏恢复常规 */}
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-24 pt-8 md:pb-8">{children}</main>
-
-      {/* 积分规则单页按要求不渲染站点页脚 */}
-      <HideOnRoutes paths={["/credit-rules"]}>
       <footer className="site-footer border-t border-zinc-800/70 bg-zinc-950 pb-16 md:pb-0">
         <div className="mx-auto w-full max-w-6xl px-4">
           {/* 上部：品牌 + 导航 */}
@@ -189,17 +184,10 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
           </div>
         </div>
       </footer>
-      </HideOnRoutes>
+      
 
-          <Script id="aizhantj" strategy="afterInteractive">
-        {`var _mtj = _mtj || [];
-(function () {
-  var mtj = document.createElement("script");
-  mtj.src = "https://node91.aizhantj.com:21233/tjjs/?k=lcwaty9lmo1";
-  var s = document.getElementsByTagName("script")[0];
-  s.parentNode.insertBefore(mtj, s);
-})();`}
-      </Script>
+      {/* 全站统计代码：后台「网站设置 → 统计代码」配置（默认 51.la），原样输出到 body */}
+      {site.statsCode.trim() && <div dangerouslySetInnerHTML={{ __html: site.statsCode }} />}
 
       {/* 结构化数据：Organization + WebSite（品牌实体 + 搜索框富摘要入口） */}
       <script

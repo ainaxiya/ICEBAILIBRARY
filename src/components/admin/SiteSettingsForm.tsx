@@ -19,6 +19,8 @@ type SiteData = {
   meiliSyncSeconds: number;
   // 神器滚动文字播放：每行一条宣传语（前端神器区无缝上下滚动）
   rotatingLines: string; // 表单内用换行分隔的字符串
+  // 全站统计代码（HTML，原样输出到前台）；空 = 关闭统计
+  statsCode: string;
 };
 
 type SitemapResult = {
@@ -430,6 +432,22 @@ export default function SiteSettingsForm({ initial, sitemapUrl, lastSitemapSubmi
           rows={4}
           className={inputCls}
           placeholder={`示例：\n完整提示词|https://${SITE_HOST}\nAI导航|https://example.com`}
+        />
+      </div>
+
+      {/* 统计代码 */}
+      <div className={cardCls}>
+        <h3 className="mb-1 text-sm font-medium text-zinc-300">统计代码</h3>
+        <p className="mb-4 text-xs text-zinc-500">
+          粘贴第三方统计平台（51.la / 百度统计 / Google Analytics 等）提供的完整代码，原样输出到前台所有页面
+          &lt;body&gt; 内。保存后约 30 秒生效；清空并保存则关闭全站统计。
+        </p>
+        <textarea
+          value={f.statsCode}
+          onChange={(e) => set("statsCode", e.target.value)}
+          rows={5}
+          className={`${inputCls} font-mono text-xs leading-relaxed`}
+          placeholder={'<script charset="UTF-8" id="LA_COLLECT" src="//sdk.51.la/js-sdk-pro.min.js"></script>\n<script>LA.init({id:"你的站点ID"})</script>'}
         />
       </div>
 

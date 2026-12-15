@@ -2,6 +2,11 @@ import { db } from "./db";
 import { DEFAULT_OPTIMIZER_PROMPT } from "./optimizer-default-prompt";
 
 // 默认站点配置（后台"网站设置/基本设置/发布设置/会员设置"持久化到 SiteSetting）
+
+// 全站统计代码默认值（51.la）：后台「网站设置 → 统计代码」可随时修改，存空 = 关闭统计
+export const DEFAULT_STATS_CODE = `<script charset="UTF-8" id="LA_COLLECT" src="//sdk.51.la/js-sdk-pro.min.js"></script>
+<script>LA.init({id:"JtMpcaWzuvq9qr9v",ck:"JtMpcaWzuvq9qr9v"})</script>`;
+
 export const DEFAULT_SETTINGS = {
   // site：后台「网站设置」页（标题/关键字/图标）持久化的键，优先级高于 basic
   site: {
@@ -15,6 +20,8 @@ export const DEFAULT_SETTINGS = {
     logoIcon: "",
     favicon: "",
     appIcon: "",
+    // 全站统计代码（HTML，原样输出到前台 layout）；默认 51.la，后台可改
+    statsCode: DEFAULT_STATS_CODE,
     // 神器·全能提示词优化器（v0.80）：DeepSeek API 配置
     // apiKey 非空则覆盖 .env 的 DEEPSEEK_API_KEY；为空时回退环境变量
     optimizerApiKey: "",
@@ -231,6 +238,8 @@ export async function getPublicSite() {
     rotatingLines: Array.isArray(site.rotatingLines) && site.rotatingLines.length
       ? site.rotatingLines.map((l: string) => l.trim()).filter(Boolean)
       : DEFAULT_ROTATING_LINES,
+    // 全站统计代码：后台「网站设置」配置，未存过用默认（51.la），存空串 = 关闭统计
+    statsCode: typeof site.statsCode === "string" ? site.statsCode : DEFAULT_STATS_CODE,
   };
 }
 

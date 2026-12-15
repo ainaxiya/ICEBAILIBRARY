@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { ADMIN_BASE } from "@/lib/admin-path";
+import { DEFAULT_STATS_CODE } from "@/lib/settings";
 import SiteSettingsForm from "@/components/admin/SiteSettingsForm";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +23,8 @@ const DEFAULT_SITE = {
   friendLinks: "",
   meiliSyncSeconds: 30,
   rotatingLines: [] as string[],
+  // 统计代码：库里没存过时表单展示当前生效的默认值（51.la）
+  statsCode: DEFAULT_STATS_CODE,
 };
 
 type SitemapSubmitRecord = {

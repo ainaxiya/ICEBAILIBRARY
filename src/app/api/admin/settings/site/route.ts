@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { saveSetting } from "@/lib/settings";
+import { saveSetting, DEFAULT_STATS_CODE } from "@/lib/settings";
 import { PERMISSIONS, requirePerm, logAdminAction, getClientIp } from "@/lib/rbac";
 
 export const dynamic = "force-dynamic";
@@ -24,6 +24,8 @@ const DEFAULT_SITE = {
   meiliSyncSeconds: 30,
   // 神器滚动文字播放：每行一条宣传语（前端神器区无缝上下滚动）
   rotatingLines: [] as string[],
+  // 全站统计代码：未在库里存过时向后台表单展示当前生效的默认值（51.la）
+  statsCode: DEFAULT_STATS_CODE,
 };
 
 // GET /api/admin/settings/site
@@ -63,6 +65,8 @@ const siteSchema = z.object({
   meiliSyncSeconds: z.coerce.number().int().min(0).max(86400).optional(),
   // 神器滚动文字播放：数组，每条一条；空数组 = 使用默认六条
   rotatingLines: z.array(z.string().max(200)).max(50).optional(),
+  // 全站统计代码（HTML 原样输出）：空串 = 关闭统计
+  statsCode: z.string().max(10000).optional(),
 });
 
 // PUT /api/admin/settings/site
