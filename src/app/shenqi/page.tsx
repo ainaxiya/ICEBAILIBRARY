@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import PromptOptimizer from "@/components/PromptOptimizer";
 import { db } from "@/lib/db";
 import { getPublicSite } from "@/lib/settings";
+import { safeJsonScript } from "@/lib/rich";
+import { siteUrl } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -20,8 +22,26 @@ export default async function ShenqiToolPage() {
     db.skill.count(),
   ]);
 
+  // 结构化数据：AI 写作工具页（SoftwareApplication，Google/Bing/AI 引擎可识别）
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "神器·全能提示词优化器",
+    alternateName: "PromptOptimizer",
+    description: "把你的任意大白话，瞬间重构为全行业万能专业级提示词。内置 8 领域专家知识库，支持视频、设计、编程、写作、音乐、办公、营销、金融等行业。",
+    url: siteUrl("/shenqi"),
+    applicationCategory: "BusinessApplication",
+    operatingSystem: "Web",
+    offers: { "@type": "Offer", price: "0", priceCurrency: "CNY" },
+    publisher: { "@type": "Organization", name: site.siteName, url: siteUrl() },
+  };
+
   return (
     <div className="site-theme min-h-screen">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonScript(jsonLd) }}
+      />
       <main className="mx-auto w-full max-w-6xl px-4 py-6">
         <PromptOptimizer
           source="shenqi"

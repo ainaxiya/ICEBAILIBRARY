@@ -10,6 +10,7 @@ import { getSettings } from "@/lib/settings";
 import { COMMENT } from "@/lib/comment-policy";
 import CommentSection, { type CommentData } from "@/components/CommentSection";
 import SkillActions from "@/components/SkillActions";
+import SkillInstallCommands from "@/components/SkillInstallCommands";
 import FavoriteButton from "@/components/FavoriteButton";
 import { skillHref } from "@/lib/skill-link";
 
@@ -233,44 +234,16 @@ export default async function SkillDetail({ params }: { params: Promise<{ slug: 
             <SkillActions skillId={skill.id} skillMd={skill.skillMd} hasFiles={rawFiles.length > 0} locale={locale} />
           </div>
 
-          {/* 通用技能使用教程 */}
+          {/* 安装命令（v1.0.143：替换原 1-4 步教程，改为 npx 安装 / 发送给AI安装两条可复制命令） */}
           <section className="mt-4 rounded-2xl border border-cyan-800/40 bg-gradient-to-br from-cyan-950/40 via-zinc-900/60 to-violet-950/30 p-5">
             <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-cyan-200">
               <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-cyan-500/20 text-xs">📘</span>
               {locale === "zh" ? "如何使用这个技能" : "How to use this skill"}
             </h3>
-            <ol className="space-y-2.5 text-xs leading-relaxed text-zinc-300">
-              {(locale === "zh"
-                ? [
-                    ["复制技能内容", "点击上方「Copy SKILL.md」复制全部内容，或 Download 下载到本地"],
-                    ["打开你的 AI 客户端", "支持 Claude Code、Trae、Cursor、ChatGPT、DeepSeek、Kimi 等任意 AI 助手"],
-                    ["粘贴为系统提示/知识文件", "Claude Code：放入 .claude/skills/ 目录；普通对话：作为首条消息发送并说「请严格按这份技能文档执行」"],
-                    ["直接提出你的需求", "AI 会按技能定义的工作流、格式和约束来处理，无需再解释背景"],
-                  ]
-                : [
-                    ["Copy the skill", "Click “Copy SKILL.md” above, or Download it to your machine"],
-                    ["Open your AI client", "Works with Claude Code, Trae, Cursor, ChatGPT, DeepSeek, Kimi and more"],
-                    ["Paste as system prompt / knowledge file", "Claude Code: place in .claude/skills/; plain chat: send it as the first message with “follow this skill doc strictly”"],
-                    ["State your need directly", "The AI will follow the workflow, format and constraints defined in the skill"],
-                  ]
-              ).map(([title, desc], i) => (
-                <li key={i} className="flex gap-2.5">
-                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-cyan-500/30 to-violet-500/30 text-xs font-bold text-cyan-200">
-                    {i + 1}
-                  </span>
-                  <div>
-                    <span className="font-medium text-zinc-100">{title}</span>
-                    <span className="mx-1.5 text-zinc-600">·</span>
-                    <span className="text-zinc-400">{desc}</span>
-                  </div>
-                </li>
-              ))}
-            </ol>
-            <p className="mt-3 border-t border-zinc-800/70 pt-2.5 text-xs text-zinc-500">
-              {locale === "zh"
-                ? "💡 提示：技能生效后，每次对话只需一句需求，AI 会按 SKILL.md 的流程执行。"
-                : "💡 Tip: once loaded, a single instruction is enough — the AI follows SKILL.md's workflow."}
-            </p>
+            <SkillInstallCommands
+              downloadUrl={siteUrl(`/api/skills/${skill.id}/download`)}
+              locale={locale}
+            />
           </section>
 
           {/* SKILL.md 展示：等宽字体 + 固定最大高度 + 内部滚动 */}

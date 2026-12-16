@@ -1,10 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 
 // ─── v0.114 通用收藏按钮（提示词 / 技能 / 软件详情页共用）───
-// 未登录点击跳登录页（带 next 回跳）；已登录切换收藏（POST 幂等 toggle）。
+// 未登录点击在当前页弹出登录/注册弹层（AuthModal，open-auth-modal 事件）；已登录切换收藏（POST 幂等 toggle）。
 // v0.117 星星胶囊款：未收藏=白底描边星「收藏」；已收藏=蓝渐变金实心星「已收藏」；按下有按压效果。
 
 type FavType = "prompt" | "skill" | "software";
@@ -23,7 +22,6 @@ export default function FavoriteButton({
   size?: "sm" | "md";
   className?: string;
 }) {
-  const router = useRouter();
   const [fav, setFav] = useState<boolean | null>(null);
   const [loggedIn, setLoggedIn] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -45,7 +43,8 @@ export default function FavoriteButton({
 
   const toggle = async () => {
     if (!loggedIn) {
-      router.push(`/login?next=${encodeURIComponent(window.location.pathname)}`);
+      // 未登录：当前页弹出登录/注册弹层（不跳转），登录成功后整页刷新回本页
+      window.dispatchEvent(new CustomEvent("open-auth-modal"));
       return;
     }
     if (busy) return;

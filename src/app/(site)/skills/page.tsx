@@ -5,6 +5,7 @@ import Pagination from "@/components/Pagination";
 import { getServerLocale } from "@/lib/i18n";
 import { skillHref } from "@/lib/skill-link";
 import { breadcrumbJsonLd, siteUrl } from "@/lib/seo";
+import { safeJsonScript } from "@/lib/rich";
 
 export const dynamic = "force-dynamic";
 
@@ -108,6 +109,24 @@ export default async function SkillsPage({ searchParams }: { searchParams: Searc
             { name: "首页", item: siteUrl() },
             { name: "AI技能", item: siteUrl("/skills") },
           ]),
+        }}
+      />
+      {/* 内容列表结构化数据：ItemList（前 10 条，机器可读的内容目录） */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: safeJsonScript({
+            "@context": "https://schema.org",
+            "@type": "ItemList",
+            name: "AI技能列表",
+            numberOfItems: total,
+            itemListElement: list.slice(0, 10).map((it, i) => ({
+              "@type": "ListItem",
+              position: i + 1,
+              name: it.name,
+              url: siteUrl(skillHref(it.slug, it.id)),
+            })),
+          }),
         }}
       />
       {/* 左侧：分类侧栏（桌面端 sticky 跟随滚动） / 顶部横向滚动（手机） */}

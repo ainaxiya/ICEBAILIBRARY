@@ -286,6 +286,8 @@ export default async function PromptDetail({
     name: p.title,
     description: p.description || undefined,
     keywords: p.tags.join(","),
+    // Article 富结果建议字段：有封面时输出绝对地址 image
+    image: p.coverUrl ? [p.coverUrl.startsWith("http") ? p.coverUrl : siteUrl(p.coverUrl)] : undefined,
     author: { "@type": "Person", name: p.sourceAuthor || p.user?.nickname || p.user?.username || "该会员号已注销" },
     datePublished: p.createdAt.toISOString(),
     dateModified: p.updatedAt.toISOString(),
@@ -298,6 +300,23 @@ export default async function PromptDetail({
       : []),
     { name: p.title, item: siteUrl(`/p/${p.id}`) },
   ]);
+
+  // VideoObject（v1.0.144）：Google 视频富结果必需——页面有视频但无此标注时谷歌读不到视频。
+  // 站内直传视频给 contentUrl、外链播放器（YouTube/B站）给 embedUrl；
+  // 无缩略图（poster 与封面皆空）的条目跳过：缺 thumbnailUrl 会被判为无效标注。
+  const abUrl = (v: string) => (v.startsWith("http") ? v : siteUrl(v));
+  const videoJsonLd = media
+    .filter((m) => (m.type === "video" || m.type === "embed") && !!(m.poster || p.coverUrl))
+    .slice(0, 3)
+    .map((m, i, arr) => ({
+      "@context": "https://schema.org",
+      "@type": "VideoObject",
+      name: arr.length > 1 ? `${p.title}（视频 ${i + 1}）` : p.title,
+      description: (p.description || p.title).slice(0, 300),
+      thumbnailUrl: [abUrl((m.poster || p.coverUrl)!)],
+      ...(m.type === "video" ? { contentUrl: abUrl(m.url) } : { embedUrl: abUrl(m.url) }),
+      uploadDate: p.createdAt.toISOString(),
+    }));
 
   return (
     <>
@@ -436,6 +455,14 @@ export default async function PromptDetail({
 
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonScript(jsonLd) }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: bcJsonLd }} />
+        {/* 每个视频独立一个 JSON-LD 块（不打包 @graph：部分检测工具不解析 @graph） */}
+        {videoJsonLd.map((v, i) => (
+          <script
+            key={`video-ld-${i}`}
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{ __html: safeJsonScript(v) }}
+          />
+        ))}
       </article>
 
       {/* 热搜词：紧随内容 */}

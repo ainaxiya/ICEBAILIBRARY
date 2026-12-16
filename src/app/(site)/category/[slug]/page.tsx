@@ -7,6 +7,7 @@ import CategoryIcon from "@/components/CategoryIcon";
 import { getCategoryMeta, categoryDesc, LEGACY_CAT_SLUG } from "@/lib/category-meta";
 import { getServerLocale, translate as t } from "@/lib/i18n";
 import { breadcrumbJsonLd, siteUrl } from "@/lib/seo";
+import { safeJsonScript } from "@/lib/rich";
 
 export const dynamic = "force-dynamic";
 
@@ -147,6 +148,24 @@ export default async function CategoryDetail({
             { name: "提示词分类浏览", item: siteUrl("/categories") },
             { name: meta ? meta.name[locale] : "全部提示词", item: siteUrl(`/category/${encodeURIComponent(slug)}`) },
           ]),
+        }}
+      />
+      {/* 内容列表结构化数据：ItemList（前 10 条，机器可读的内容目录） */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: safeJsonScript({
+            "@context": "https://schema.org",
+            "@type": "ItemList",
+            name: `${meta ? meta.name[locale] : "全部提示词"}列表`,
+            numberOfItems: total,
+            itemListElement: prompts.slice(0, 10).map((it, i) => ({
+              "@type": "ListItem",
+              position: i + 1,
+              name: it.title,
+              url: siteUrl(`/p/${it.id}`),
+            })),
+          }),
         }}
       />
       {/* 左侧：分类树（桌面端 sticky 跟随滚动） / 手机端顶部横向滚动 */}

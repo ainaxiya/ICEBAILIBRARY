@@ -1,12 +1,4 @@
-# ICEBAILIBRARY 应用镜像（web + worker 共用；原 CompletePrompt）
-# 方案 A：本机构建（Docker Desktop），产物 docker save 后上传服务器 docker load。
-# 构建（在项目根执行）：
-#   docker build --secret id=buildenv,src=tmp/buildenv -t icebailibrary:1.0.128 .
-#   （buildenv 里 DATABASE_URL 指 host.docker.internal:5433，供 sitemap 构建期预渲染）
-# 运行（服务器，Linux --network host 直连本机 PG/Redis）：见 tmp/docker-run.sh
-# 说明：镜像内不包含 .env/.env.local（.dockerignore 排除），运行期通过 --env-file 注入；
-#      uploads/tmp/site-assets 走 bind mount；构建期 secret 不落镜像层。
-#      首版保留完整生产 node_modules（不启用 next standalone），避免构建产物 trace 漏文件。
+
 
 FROM node:24-bookworm-slim AS deps
 WORKDIR /app
@@ -28,17 +20,41 @@ RUN apt-get update \
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 # sitemap 等静态预渲染需要 DATABASE_URL；用 BuildKit secret 注入，不落镜像层、不进 history
-RUN --mount=type=secret,id=buildenv \
+# 用法1（默认，用 .env 里的值）：
+#   docker build --secret id=buildenv,src=.env -t iceb-ai:xxx .
+# 用法2（临时覆盖 DATABASE_URL，构建机连不同库时；值来自环境变量，不落盘不进 history）：
+#   PowerShell: $env:DATABASE_URL="postgresql://user:pass@host:5432/db"
+#   docker build --secret id=buildenv,src=.env --secret id=dburl,env=DATABASE_URL -t iceb-ai:xxx .
+RUN --mount=type=secret,id=buildenv,required=true \
+    --mount=type=secret,id=dburl \
     set -a && . /run/secrets/buildenv && set +a && \
+    if [ -f /run/secrets/dburl ]; then export DATABASE_URL="$(cat /run/secrets/dburl)"; fi && \
     npx prisma generate \
  && npm run build \
  && npm run build:worker
-RUN npm prune --omit=dev --no-audit --no-fund
+# prunes dev 依赖，但 prisma CLI（devDep）是 /install 安装向导初始化表结构用的，单独装回（--no-save 不动 package.json）
+RUN npm prune --omit=dev --no-audit --no-fund \
+ && npm i --no-audit --no-fund --registry=https://registry.npmmirror.com prisma@6.16.0 --no-save
 
 FROM node:24-bookworm-slim AS runner
 WORKDIR /app
+# apt upgrade 消 Debian 系统包 CVE（krb5/glibc/openssl/pam 等）；
+# npm 升到最新消基础镜像自带 npm 的 tar/minimatch CVE（安装向导直调 .bin/prisma，不依赖 npx）
+# tar@7.5.24 / minimatch@10.2.6 是 npm 依赖范围内的修复版（^7.5.22 / ^10.2.5）。
+# 不能用 --prefix 直装 npm 目录（会按其 package.json 重装整树、@npmcli/docs 404），改为临时目录装好后覆盖其内置副本
 RUN apt-get update \
+ && apt-get upgrade -y \
  && apt-get install -y --no-install-recommends openssl ca-certificates curl tini \
+ && npm i -g npm@12.2.3 --registry=https://registry.npmmirror.com \
+ && mkdir -p /tmp/npmpatch \
+ && cd /tmp/npmpatch \
+ && npm init -y >/dev/null \
+ && npm i --no-audit --no-fund --registry=https://registry.npmmirror.com tar@7.5.24 minimatch@10.2.6 \
+ && rm -rf /usr/local/lib/node_modules/npm/node_modules/tar /usr/local/lib/node_modules/npm/node_modules/minimatch \
+ && cp -r node_modules/. /usr/local/lib/node_modules/npm/node_modules/ \
+ && cd / \
+ && rm -rf /tmp/npmpatch \
+ && npm -v \
  && rm -rf /var/lib/apt/lists/* \
  && groupadd -g 1001 www \
  && useradd -u 1001 -g 1001 -M -s /usr/sbin/nologin www
@@ -65,4 +81,6 @@ EXPOSE 3100
 HEALTHCHECK --interval=30s --timeout=5s --start-period=45s --retries=3 \
   CMD curl -fsS http://127.0.0.1:3100/api/health || exit 1
 ENTRYPOINT ["/usr/bin/tini", "--"]
-CMD ["node", "node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", "3100"]
+# 容器内必须监听 0.0.0.0：端口映射（docker-proxy→容器网卡）访问的不是容器回环；
+# 对外暴露由 compose 的 127.0.0.1:3101:3100 绑定控制，安全边界在宿主侧
+CMD ["node", "node_modules/next/dist/bin/next", "start", "-H", "0.0.0.0", "-p", "3100"]

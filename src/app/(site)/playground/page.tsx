@@ -17,6 +17,7 @@ import { imageSpecFor } from "@/lib/playground/media-spec";
 import { getPlaygroundSettings } from "@/lib/playground/settings";
 import { videoCapabilityFor } from "@/lib/playground/video-capability";
 import { siteUrl } from "@/lib/seo";
+import { safeJsonScript } from "@/lib/rich";
 import Link from "next/link";
 
 export const dynamic = "force-dynamic";
@@ -302,6 +303,23 @@ export default async function PlaygroundPage({
 
   return (
     <div>
+      {/* 结构化数据：AI 实验场工具页（SoftwareApplication，Google/Bing/AI 引擎可识别） */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: safeJsonScript({
+            "@context": "https://schema.org",
+            "@type": "SoftwareApplication",
+            name: "冰山实验场 聚合AI实验场",
+            description:
+              "冰山AI资料库的实验场：直接试用精选提示词与技能，自由切换模型、调整参数并连续对话，支持图像、视频、音频生成。",
+            url: siteUrl("/playground"),
+            applicationCategory: "BusinessApplication",
+            operatingSystem: "Web",
+            offers: { "@type": "Offer", price: "0", priceCurrency: "CNY" },
+          }),
+        }}
+      />
       {/* 室内布局与入口卡由 PlaygroundChat 客户端渲染（切类型要即时生效）；站点头部/页脚不变 */}
 
       {/* 对话区（未登录时引导到主站登录/注册） */}

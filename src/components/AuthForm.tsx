@@ -118,10 +118,16 @@ export default function AuthForm({
   mode,
   siteName,
   logoIcon = "/logo/icon.png",
+  nextPath,
+  onModeChange,
 }: {
   mode: "login" | "register";
   siteName?: string;
   logoIcon?: string;
+  /** 弹层（AuthModal）模式下的登录后回跳路径；缺省读 ?next= 查询参数 */
+  nextPath?: string;
+  /** 弹层模式下提供：登录/注册 tab 就地切换（不整页跳转 /login、/register） */
+  onModeChange?: (m: "login" | "register") => void;
 }) {
   const locale = useLocale();
   const sp = useSearchParams();
@@ -221,7 +227,7 @@ export default function AuthForm({
       );
       return;
     }
-    const rawNext = sp.get("next") || "/";
+    const rawNext = sp.get("next") || nextPath || "/";
     // 仅允许站内路径，防开放重定向
     const next =
       rawNext.startsWith("/") && !rawNext.startsWith("//") && !rawNext.startsWith("/\\")
@@ -253,21 +259,39 @@ export default function AuthForm({
       <div className="relative">
         {/* 登录 / 注册 双态切换：同一套视觉，只切路由 */}
         <div className="relative mb-8 flex items-end justify-center gap-10 border-b border-[rgba(56,189,248,0.18)]">
-          {(["login", "register"] as const).map((m) => (
-            <a
-              key={m}
-              href={`/${m}`}
-              aria-current={mode === m ? "page" : undefined}
-              className={`relative -mb-px pb-3 text-[15px] font-semibold transition ${
-                mode === m ? "text-white" : "text-zinc-400 hover:text-zinc-200"
-              }`}
-            >
-              {m === "login" ? t(locale, "auth.login") : t(locale, "auth.register")}
-              {mode === m && (
-                <span className="absolute inset-x-0 -bottom-px h-[2px] rounded-full bg-gradient-to-r from-[#38bdf8] to-[#2b6df6] shadow-[0_0_12px_rgba(56,189,248,0.85)]" />
-              )}
-            </a>
-          ))}
+          {(["login", "register"] as const).map((m) =>
+            onModeChange ? (
+              // 弹层模式：就地切换，不离开当前页
+              <button
+                key={m}
+                type="button"
+                onClick={() => onModeChange(m)}
+                aria-current={mode === m ? "page" : undefined}
+                className={`relative -mb-px pb-3 text-[15px] font-semibold transition ${
+                  mode === m ? "text-white" : "text-zinc-400 hover:text-zinc-200"
+                }`}
+              >
+                {m === "login" ? t(locale, "auth.login") : t(locale, "auth.register")}
+                {mode === m && (
+                  <span className="absolute inset-x-0 -bottom-px h-[2px] rounded-full bg-gradient-to-r from-[#38bdf8] to-[#2b6df6] shadow-[0_0_12px_rgba(56,189,248,0.85)]" />
+                )}
+              </button>
+            ) : (
+              <a
+                key={m}
+                href={`/${m}`}
+                aria-current={mode === m ? "page" : undefined}
+                className={`relative -mb-px pb-3 text-[15px] font-semibold transition ${
+                  mode === m ? "text-white" : "text-zinc-400 hover:text-zinc-200"
+                }`}
+              >
+                {m === "login" ? t(locale, "auth.login") : t(locale, "auth.register")}
+                {mode === m && (
+                  <span className="absolute inset-x-0 -bottom-px h-[2px] rounded-full bg-gradient-to-r from-[#38bdf8] to-[#2b6df6] shadow-[0_0_12px_rgba(56,189,248,0.85)]" />
+                )}
+              </a>
+            )
+          )}
         </div>
 
         {/* 品牌区：复用站点现有 LOGO 图（与页头/页脚同一资源），不另切图 */}

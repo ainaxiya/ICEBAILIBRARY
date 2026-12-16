@@ -1,3 +1,4 @@
+import AuthModal from "@/components/AuthModal";
 import MobileTabBar from "@/components/MobileTabBar";
 import SiteHeader from "@/components/SiteHeader";
 import { getCurrentUser } from "@/lib/auth";
@@ -49,9 +50,9 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
                   alt={site.siteName}
                   className="h-8 w-8 rounded-lg object-cover"
                 />
-                <span className="text-base font-semibold tracking-wide text-zinc-100">
+                <h1 className="text-base font-semibold tracking-wide text-zinc-100">
                   {site.siteName}
-                </span>
+                </h1>
               </div>
               <p className="mt-3 text-sm leading-relaxed text-zinc-400">
                 {site.footerText}
@@ -69,6 +70,12 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
                   <li>
                     <Link href="/#shenqi" className="text-zinc-400 transition hover:text-emerald-300">
                       {t(locale, "footer.lnkOptimizer")}
+                    </Link>
+                  </li>
+                  {/* 独立工具页入口：/shenqi 曾无任何入链（孤立页），页脚补链 + sitemap 收录 */}
+                  <li>
+                    <Link href="/shenqi" className="text-zinc-400 transition hover:text-emerald-300">
+                      提示词优化器（独立版）
                     </Link>
                   </li>
                   <li>
@@ -189,36 +196,43 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       {/* 全站统计代码：后台「网站设置 → 统计代码」配置（默认 51.la），原样输出到 body */}
       {site.statsCode.trim() && <div dangerouslySetInnerHTML={{ __html: site.statsCode }} />}
 
-      {/* 结构化数据：Organization + WebSite（品牌实体 + 搜索框富摘要入口） */}
+      {/* 结构化数据：Organization + WebSite（品牌实体 + 搜索框富摘要入口）
+          v1.0.144：由单个 @graph 块拆为两个独立 JSON-LD——不少检测工具与引擎（百度、
+          第三方富媒体检测等）不解析 @graph，会把整块跳过导致"只检测到文章和路径" */}
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
           __html: safeJsonScript({
             "@context": "https://schema.org",
-            "@graph": [
-              {
-                "@type": "Organization",
-                name: site.siteName,
-                url: siteUrl(),
-                logo: siteUrl(site.appIcon || "/icon-512.png"),
-              },
-              {
-                "@type": "WebSite",
-                name: site.siteName,
-                url: siteUrl(),
-                potentialAction: {
-                  "@type": "SearchAction",
-                  target: siteUrl("/search?q={search_term_string}"),
-                  "query-input": "required name=search_term_string",
-                },
-              },
-            ],
+            "@type": "Organization",
+            name: site.siteName,
+            url: siteUrl(),
+            logo: siteUrl(site.appIcon || "/icon-512.png"),
+          }),
+        }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: safeJsonScript({
+            "@context": "https://schema.org",
+            "@type": "WebSite",
+            name: site.siteName,
+            url: siteUrl(),
+            potentialAction: {
+              "@type": "SearchAction",
+              target: siteUrl("/search?q={search_term_string}"),
+              "query-input": "required name=search_term_string",
+            },
           }),
         }}
       />
 
       {/* 手机端底部标签栏（md 起自动隐藏） */}
       <MobileTabBar playgroundEnabled={playgroundEnabled} />
+
+      {/* 全局登录/注册弹层：未登录点收藏等场景 dispatch open-auth-modal 就地弹出 */}
+      <AuthModal siteName={site.siteName} logoIcon={site.logoIcon || "/logo/icon.png"} />
     </div>
   );
 }

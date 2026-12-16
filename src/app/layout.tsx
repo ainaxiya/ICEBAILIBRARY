@@ -46,11 +46,15 @@ export async function generateMetadata(): Promise<Metadata> {
       return { icon: site.favicon, apple: site.appleIcon, other };
     })(),
     openGraph: {
+      type: "website",
+      locale: "zh_CN",
       title: titleDefault,
       description: site.description,
       // 后台上传了自定义图标时优先用作分享图，否则用内置 og 图
       images: site.appIcon !== "/icon-512.png" ? [site.appIcon] : ["/og-image.png"],
       siteName: site.siteName,
+      // 注：og:url 不在根级配置——根级写死会让所有子页 og:url 错指首页，
+      // 各页面按需在自己的 metadata 里配（首页 v1.0.145 已配）
     },
   };
 }

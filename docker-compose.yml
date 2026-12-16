@@ -1,12 +1,66 @@
-# Docker Compose — PostgreSQL + Meilisearch（宝塔面板部署）
+# Docker Compose — 应用（web / worker / meilisync）+ PostgreSQL + Meilisearch
 # 用法：
-#   1. 上传 docker-compose.yml + .env.meili + .env.db 到服务器 /www/wwwroot/prompthub/
-#   2. 编辑 .env.db 设置 POSTGRES_PASSWORD
+#   1. 上传 docker-compose.yml + .env + .env.meili + .env.db 到部署目录
+#   2. 构建/加载镜像：docker build --secret id=buildenv,src=.env -t iceb-ai:latest .
+#      （或 docker load -i iceb-ai.tar）
 #   3. docker compose up -d
-#   4. 宝塔 Nginx 反代 meilisearch: http://127.0.0.1:7700 → 域名 + HTTPS
+#   4. 首次部署浏览器打开 /install 走安装向导（初始化数据库 + 创建超级管理员）
+#   5. 宝塔 Nginx upstream 切 127.0.0.1:3101（web）→ 域名 + HTTPS
 
 services:
+  web:
+    image: iceb-ai:${TAG:-latest}
+    container_name: iceb-web
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3101:3100"                 # 宿主 3101 → 容器 3100（Nginx 切流端口）
+    env_file:
+      - .env
+    volumes:
+      - ./public/uploads:/app/public/uploads   # 19G 媒体：Nginx /uploads/ 继续直出
+      - ./public/site-assets:/app/public/site-assets
+      - ./tmp:/app/tmp
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  worker:
+    image: iceb-ai:${TAG:-latest}
+    container_name: iceb-worker
+    restart: unless-stopped
+    command: ["node", "worker/main.cjs"]       # 同镜像跑 BullMQ 队列（与 web 二选一并存：不同进程不同队列职责）
+    env_file:
+      - .env
+    volumes:
+      - ./public/uploads:/app/public/uploads
+      - ./public/site-assets:/app/public/site-assets
+      - ./tmp:/app/tmp
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  meilisync:
+    image: iceb-ai:${TAG:-latest}
+    container_name: iceb-meilisync
+    restart: unless-stopped
+    command: ["node", "scripts/meili-sync-daemon.mjs"]   # 搜索索引增量同步
+    env_file:
+      - .env
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # ── 基础设施（默认不启动）──
+  # 服务器上 PG/Meilisearch 是宿主已有服务（.env 的 127.0.0.1 直连），
+  # 起它们会撞 5432/7700 端口；全新环境才用：docker compose --profile infra up -d
   postgres:
+    profiles: ["infra"]
     image: postgres:18-alpine                 # PG 18 Alpine 轻量版
     container_name: prompthub-pg
     restart: unless-stopped
@@ -29,6 +83,7 @@ services:
         max-file: "3"
 
   meilisearch:
+    profiles: ["infra"]
     image: getmeili/meilisearch:v1.12
     container_name: meilisearch
     restart: unless-stopped
@@ -46,7 +101,7 @@ services:
       start_period: 10s
     depends_on:
       postgres:
-        condition: healthy
+        condition: service_healthy
     logging:
       driver: json-file
       options:

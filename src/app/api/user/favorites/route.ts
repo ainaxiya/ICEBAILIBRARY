@@ -15,7 +15,6 @@ type TargetType = (typeof TARGETS)[number];
 // GET /api/user/favorites?type=prompt|skill|software|all  当前用户收藏列表（含目标摘要与下级分类）
 export async function GET(req: NextRequest) {
   const currentUser = await getCurrentUser();
-  if (!currentUser) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
   const type = req.nextUrl.searchParams.get("type") as TargetType | "all";
   if (!TARGETS.includes(type as TargetType) && type !== "all") {
@@ -23,22 +22,25 @@ export async function GET(req: NextRequest) {
   }
 
   // v0.114 单查模式：?targetId=N → { favorited, loggedIn }（未登录不 401，供匿名详情页按钮初始化）
+  // 注意：必须在登录守卫之前判定——否则未登录 GET 也 401，前端解析不到 loggedIn 会误判已登录，
+  // 点击直接 POST 再吃 401（v1.0.143 修复）
   const qTargetId = Number(req.nextUrl.searchParams.get("targetId") || 0);
   if (type !== "all" && Number.isInteger(qTargetId) && qTargetId > 0) {
-    const me = await getCurrentUser();
-    if (!me) return NextResponse.json({ favorited: false, loggedIn: false });
+    if (!currentUser) return NextResponse.json({ favorited: false, loggedIn: false });
     const favorited =
       type === "prompt"
         ? !!(await db.favorite.findUnique({
-            where: { userId_promptId: { userId: me.id, promptId: qTargetId } },
+            where: { userId_promptId: { userId: currentUser.id, promptId: qTargetId } },
             select: { userId: true },
           }))
         : !!(await db.userFavorite.findUnique({
-            where: { userId_targetType_targetId: { userId: me.id, targetType: type, targetId: qTargetId } },
+            where: { userId_targetType_targetId: { userId: currentUser.id, targetType: type, targetId: qTargetId } },
             select: { id: true },
           }));
     return NextResponse.json({ favorited, loggedIn: true });
   }
+
+  if (!currentUser) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
   // v0.117 混合模式：提示词 + 技能合并，按收藏时间倒序（软件不再前台展示）
   if (type === "all") {

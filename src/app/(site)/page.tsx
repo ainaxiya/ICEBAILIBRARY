@@ -4,9 +4,29 @@ import PromptOptimizer from "@/components/PromptOptimizer";
 import { db } from "@/lib/db";
 import { getServerLocale, translate as t } from "@/lib/i18n";
 import { getPublicSite } from "@/lib/settings";
+import { safeJsonScript } from "@/lib/rich";
+import { siteUrl } from "@/lib/seo";
+import type { Metadata } from "next";
 import Link from "next/link";
 
 export const dynamic = "force-dynamic";
+
+// 首页专属 OG：页面级 openGraph 会整体覆盖根级，故 title/description/images/siteName 一并带上；
+// og:url 只有配在首页才正确（根级写死会让全站子页 og:url 错指首页）
+export async function generateMetadata(): Promise<Metadata> {
+  const site = await getPublicSite();
+  return {
+    openGraph: {
+      type: "website",
+      url: siteUrl("/"),
+      title: `${site.siteName} - ${site.siteNameEn}`,
+      description: site.description,
+      images: site.appIcon !== "/icon-512.png" ? [site.appIcon] : ["/og-image.png"],
+      siteName: site.siteName,
+      locale: "zh_CN",
+    },
+  };
+}
 
 // 首页为精选流：只展示后台精选（featured=true）内容，按「后台更新时间」排序
 // 排序规则：updatedAt 降序（后台设精选/编辑即刷新该时间 → 最新操作置顶）→ 相同时 viewCount 降序
@@ -53,6 +73,25 @@ export default async function Home() {
 
   return (
     <div>
+      {/* 首页结构化数据（v1.0.146）：CollectionPage 独立块输出。
+          v1.0.145 曾加 ItemList×2——Google 富媒体测试把 ItemList 归为「轮播内容」，
+          而轮播富结果只对食谱/新闻站等特定类型开放，本站被判「2 项无效内容」，故移除；
+          CollectionPage/Organization/WebSite 不产生富结果也不报无效，保留供 GEO/AI 引擎读取。 */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: safeJsonScript({
+            "@context": "https://schema.org",
+            "@type": "CollectionPage",
+            name: `${site.siteName} - 精选提示词与 AI 技能`,
+            url: siteUrl("/"),
+            description: site.description,
+            inLanguage: "zh-CN",
+            isPartOf: { "@type": "WebSite", name: site.siteName, url: siteUrl() },
+          }),
+        }}
+      />
+
       {/* 神器·全能提示词优化器（v0.80 替换原 banner 大图区） */}
       <PromptOptimizer
         source="home"

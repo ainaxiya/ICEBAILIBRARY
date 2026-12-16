@@ -1,6 +1,6 @@
 {
   "name": "ICEBAILIBRARY",
-  "version": "1.0.141",
+  "version": "1.0.149",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -43,6 +43,7 @@
     "next": "^15.5.0",
     "next-captcha": "^0.0.2",
     "nodemailer": "^10.4.0",
+    "pg": "^8.23.1",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-dropzone": "^14.4.1",
@@ -55,6 +56,7 @@
   "devDependencies": {
     "@tailwindcss/postcss": "^4.1.0",
     "@types/node": "^22.10.0",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@types/supertest": "^7.2.1",

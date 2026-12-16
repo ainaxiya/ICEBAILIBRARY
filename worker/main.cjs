@@ -879,7 +879,6 @@ async function claimBillingDecision(userId, requestId, kind) {
 var SETTLE_CAP_MULT, creditBilling, billing;
 var init_billing = __esm({
   "src/lib/gateway/billing.ts"() {
-    "use strict";
     init_db();
     init_credits();
     init_apikey_quota();
@@ -1272,7 +1271,6 @@ async function callMediaGenerations(opts) {
 var SUBMIT_TIMEOUT_MS, POLL_TIMEOUT_MS, POLL_INTERVAL_MS, TASK_TOTAL_TIMEOUT_MS, POLL_MAX_CONSECUTIVE_FAILURES, CONTENT_MAX_BYTES;
 var init_media = __esm({
   "src/lib/gateway/adapters/media.ts"() {
-    "use strict";
     init_openai();
     SUBMIT_TIMEOUT_MS = 6e5;
     POLL_TIMEOUT_MS = 1e4;
@@ -1468,7 +1466,6 @@ async function callArkVideoTask(opts) {
 }
 var init_ark_video = __esm({
   "src/lib/gateway/adapters/ark-video.ts"() {
-    "use strict";
     init_openai();
     init_media();
   }
@@ -1594,7 +1591,6 @@ function pricingSnapshot(pricing) {
 }
 var init_pricing = __esm({
   "src/lib/gateway/pricing.ts"() {
-    "use strict";
   }
 });
 
@@ -1908,7 +1904,6 @@ async function recordUsage(input) {
 }
 var init_usage = __esm({
   "src/lib/gateway/usage.ts"() {
-    "use strict";
     init_db();
   }
 });

@@ -5,6 +5,7 @@ import PromptCard from "@/components/PromptCard";
 import Pagination from "@/components/Pagination";
 import { getServerLocale, translate as t } from "@/lib/i18n";
 import { breadcrumbJsonLd, siteUrl } from "@/lib/seo";
+import { safeJsonScript } from "@/lib/rich";
 
 export const dynamic = "force-dynamic";
 
@@ -104,6 +105,24 @@ export default async function TypeList({
             { name: "首页", item: siteUrl() },
             { name, item: siteUrl(`/type/${encodeURIComponent(type)}`) },
           ]),
+        }}
+      />
+      {/* 内容列表结构化数据：ItemList（前 10 条，机器可读的内容目录） */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: safeJsonScript({
+            "@context": "https://schema.org",
+            "@type": "ItemList",
+            name: `${name}提示词列表`,
+            numberOfItems: total,
+            itemListElement: prompts.slice(0, 10).map((it, i) => ({
+              "@type": "ListItem",
+              position: i + 1,
+              name: it.title,
+              url: siteUrl(`/p/${it.id}`),
+            })),
+          }),
         }}
       />
       <Link href="/categories" className="mb-4 inline-block text-sm text-zinc-500 hover:text-zinc-300">

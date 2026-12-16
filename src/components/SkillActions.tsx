@@ -7,12 +7,12 @@ import { useState } from "react";
 export default function SkillActions({
   skillId,
   skillMd,
-  hasFiles,
   locale = "zh",
 }: {
   skillId: number;
   skillMd: string;
-  hasFiles: boolean;
+  /** 调用方仍可传入（多文件技能）；按钮文案 v1.0.143 起统一为「下载技能」 */
+  hasFiles?: boolean;
   locale?: string;
 }) {
   const [ok, setOk] = useState(false);
@@ -54,14 +54,14 @@ export default function SkillActions({
         ) : (
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-4 w-4"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
         )}
-        {ok ? (locale === "zh" ? "已复制" : "Copied") : "Copy SKILL.md"}
+        {ok ? (locale === "zh" ? "已复制" : "Copied") : locale === "zh" ? "复制技能" : "Copy skill"}
       </button>
       <a
         href={`/api/skills/${skillId}/download`}
         className="inline-flex items-center gap-2 rounded-xl border border-violet-600/60 bg-violet-500/10 px-5 py-2.5 text-sm font-semibold text-violet-300 shadow-lg shadow-violet-900/20 transition hover:border-violet-500 hover:bg-violet-500/20 hover:text-violet-200 active:scale-95"
       >
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-4 w-4"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-        {hasFiles ? "Download (.zip)" : "Download (.md)"}
+        {locale === "zh" ? "下载技能" : "Download skill"}
       </a>
     </div>
   );

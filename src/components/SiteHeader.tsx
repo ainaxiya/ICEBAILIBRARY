@@ -162,10 +162,10 @@ export default function SiteHeader({
           {/* 灯泡品牌图标（后台可在网站设置中替换） */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={logoIcon} alt={siteName} className="h-8 w-8 rounded-lg object-cover" />
-          {/* 站点名：手机端也显示（短名），小屏适当缩小字号防挤压 */}
-          <span className="text-sm font-semibold tracking-wide text-zinc-100 sm:text-base">
+          {/* 站点名：手机端也显示（短名），小屏适当缩小字号防挤压；语义标签用 H1（Tailwind preflight 已重置标题字号/字重，视觉与 span 一致） */}
+          <h1 className="text-sm font-semibold tracking-wide text-zinc-100 sm:text-base">
             {siteName}
-          </span>
+          </h1>
         </Link>
 
         {/* 手机端导航由底部 MobileTabBar 承接，<md 整块隐藏 */}

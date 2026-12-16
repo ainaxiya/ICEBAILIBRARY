@@ -77,6 +77,10 @@ export async function GET(
       ...TYPE_SLUGS.map((t) => ({ path: `/type/${t}`, priority: 0.9, changefreq: "daily" })),
       { path: "/skills", priority: 0.7, changefreq: "daily" },
       { path: "/playground", priority: 0.6, changefreq: "weekly" },
+      // 独立工具页与站内链接页（曾漏收录：/shenqi 全站无入链属孤立页，v1.0.142 补链接+收录）
+      { path: "/shenqi", priority: 0.7, changefreq: "weekly" },
+      { path: "/credit-rules", priority: 0.5, changefreq: "monthly" },
+      { path: "/api-docs", priority: 0.5, changefreq: "monthly" },
       // 固定站务单页（帮助/关于/联系/条款/隐私）
       { path: "/help", priority: 0.3, changefreq: "monthly" },
       { path: "/about", priority: 0.3, changefreq: "monthly" },
