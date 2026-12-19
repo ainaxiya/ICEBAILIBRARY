@@ -45,6 +45,8 @@ export async function generateMetadata(): Promise<Metadata> {
       });
       return { icon: site.favicon, apple: site.appleIcon, other };
     })(),
+    // PWA/安卓「添加到主屏幕」清单：icons 走根目录 /icon-192、/icon-512、/icon-maskable-512
+    manifest: "/site.webmanifest",
     openGraph: {
       type: "website",
       locale: "zh_CN",
